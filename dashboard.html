@@ -1,0 +1,2183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>共享单车小时级需求预测 · 课程大作业成果展示</title>
+  <link rel="stylesheet" href="./assets/theme-and-utils.css" />
+  <script src="./assets/theme-toggle.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    .tab-btn {
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+    .tab-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .seg-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .subcard {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+    }
+    .chart-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      max-width: 280px;
+      opacity: 0;
+      transition: opacity 100ms ease;
+    }
+    .chart-tooltip.show { opacity: 1; }
+    .no-scrollbar::-webkit-scrollbar { height: 4px; }
+    .no-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    svg text { user-select: none; }
+    .audit-card { transition: border-color 150ms ease, transform 150ms ease; }
+    .audit-card:hover { border-color: var(--primary); }
+    table { border-collapse: collapse; width: 100%; }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--card-border);
+      text-align: left;
+      font-size: 12px;
+    }
+    th {
+      color: var(--muted-foreground);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+
+<div id="tooltip" class="chart-tooltip"></div>
+
+<!-- Top Header & Navigation -->
+<header class="sticky top-0 z-40 bg-[var(--background)] border-b border-[var(--border)]">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <span class="px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">北方工业大学 · 机器学习期末大作业</span>
+          <span class="num">SEED=42 · 单线程逐字节复现</span>
+          <span class="hidden sm:inline">·</span>
+          <span class="hidden sm:inline">2011-01 ~ 2012-12</span>
+        </div>
+        <h1 class="text-base sm:text-xl font-bold tracking-tight mt-1 truncate">
+          共享单车小时级需求预测：从回归基线到分布漂移下的可信预测与调度决策
+        </h1>
+      </div>
+      <div class="flex items-center gap-2 text-xs shrink-0">
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+          已核验交付：<strong class="text-[var(--foreground)] num">2,168</strong> 小时
+        </span>
+      </div>
+    </div>
+
+    <nav id="main-tabs" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar pb-0.5" role="tablist">
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="overview" data-active="true">成果总览</button>
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="q1" data-active="false">Q1 数据审计与探索</button>
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="q2" data-active="false">Q2 纯 NumPy 线性回归</button>
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="q3" data-active="false">Q3 验证方案与模型族</button>
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="q4" data-active="false">Q4 分布漂移与分解</button>
+      <button class="tab-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-tab="q5" data-active="false">Q5 区间量化与报童调度</button>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+  <!-- ==================== TAB 0: OVERVIEW ==================== -->
+  <section id="panel-overview" class="space-y-5">
+    <!-- 4 Hero KPIs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="card p-4 relative overflow-hidden">
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">Q3 三折 3 个月前滚 RMSLE</div>
+        <div class="text-2xl sm:text-3xl font-bold num mt-1" style="color: var(--chart-1)">0.33358</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          较 38 维基线 <span class="num">0.35927</span> 降 <strong style="color: var(--success)" class="num">-0.0257</strong><br/>
+          注：三折止于 06-30，未含 8 月漂移
+        </div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">Q4 整月 2012-09 主验证 RMSLE</div>
+        <div class="text-2xl sm:text-3xl font-bold num mt-1" style="color: var(--chart-2)">0.25322</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          同窗口受控漂移开关：<span class="num">0.25590 → 0.25322</span><br/>
+          补充窗 09-10~30：<span class="num">0.22709 → 0.22209</span>
+        </div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">Q4 双窗纯样本外检出会员切点</div>
+        <div class="text-2xl sm:text-3xl font-bold num mt-1" style="color: var(--chart-3)">2012-08-11</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          工作日高峰切点 <strong class="num text-[var(--foreground)]">08-10</strong>（<span class="num">R²=0.375</span>）<br/>
+          相对基模型降 <strong style="color: var(--error)" class="num">-17.99%</strong>（全体 <span class="num">-9.10%</span>）
+        </div>
+      </div>
+      <div class="card p-4">
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">Q5 2012-09 重训每小时调度成本</div>
+        <div class="text-2xl sm:text-3xl font-bold num mt-1" style="color: var(--chart-4)">33.59</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          点预测 <span class="num">51.24</span> → 降本 <strong style="color: var(--success)" class="num">34.46%</strong><br/>
+          独立分位数树 <span class="num">42.28</span> · 报童 <span class="num">c_u=3c_o ⇒ Q75</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pipeline Interactive Map -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold">端到端建模与决策流水线（点击任意模块跳转详情）</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">涵盖 Q1–Q5 全部 100 分任务要求，实现数据清洗、特征工程、漂移适配、不确定性量化到报童调度的完整闭环</p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">python code/run_all.py 一键复现</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <button onclick="switchTab('q1')" class="text-left subcard p-3.5 hover:border-[var(--primary)] transition cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-bold" style="color: var(--chart-1)"><span>Q1 数据审计</span><span class="num">15分</span></div>
+          <div class="text-sm font-semibold mt-1">7类隐性质量问题</div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">122条重复、144h气温×41、station_load泄露(r=0.9958)、22h湿度归零、体感冻结修复</p>
+        </button>
+        <button onclick="switchTab('q2')" class="text-left subcard p-3.5 hover:border-[var(--primary)] transition cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-bold" style="color: var(--chart-2)"><span>Q2 线性基线</span><span class="num">20分</span></div>
+          <div class="text-sm font-semibold mt-1">纯 NumPy 从零实现</div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">OLS / Ridge / Mini-batch GD；One-Hot + log1p 将 RMSLE 从 1.3103 压至 0.6021</p>
+        </button>
+        <button onclick="switchTab('q3')" class="text-left subcard p-3.5 hover:border-[var(--primary)] transition cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-bold" style="color: var(--chart-3)"><span>Q3 验证与树</span><span class="num">25分</span></div>
+          <div class="text-sm font-semibold mt-1">3折前滚 & 4层消融</div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">揭露随机5折乐观偏差(+0.0214)与泄露崩溃(2.9343)；90维混合架构 0.3352</p>
+        </button>
+        <button onclick="switchTab('q4')" class="text-left subcard p-3.5 hover:border-[var(--primary)] transition cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-bold" style="color: var(--chart-4)"><span>Q4 漂移与分解</span><span class="num">20分</span></div>
+          <div class="text-sm font-semibold mt-1">纯样本外变点 & 7模型</div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">零重叠检出 08-11 会员回落(-18%高峰)；推翻非凸假证明；K=3 聚类定位3桥接日</p>
+        </button>
+        <button onclick="switchTab('q5')" class="text-left subcard p-3.5 hover:border-[var(--primary)] transition cursor-pointer">
+          <div class="flex items-center justify-between text-xs font-bold" style="color: var(--chart-5)"><span>Q5 区间与调度</span><span class="num">20分</span></div>
+          <div class="text-sm font-semibold mt-1">局部CQR + OOD + Q75</div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">双口径评估 + 7–9月分段归因；桑迪17/36h非对称扩张；LocSig75 降本 34.46%</p>
+        </button>
+      </div>
+    </div>
+
+    <!-- RMSLE Journey & Super-Ensemble Composition -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-7">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">全流程精度演进路线（RMSLE 越低越好）</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">从 Q2 原始数值线性回归一路演进至 Stage-1 加性 + Stage-2 七模型异构超集集成</p>
+          </div>
+        </div>
+        <div id="chart-overview-journey" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between gap-4">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">最终核心架构：Stage-1 加性 + Stage-2 七模型异构集成</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Stage-1 显式建模跨年线性增长、傅里叶季节项与 <span class="num">≥2012-08-11</span> 漂移阶跃（<span class="num">cnt: -0.0371 / 高峰额外 -0.1217</span>；<span class="num">reg: -0.0757 / -0.1100</span>），消除纯树模型跨年截断外推偏差。
+          </p>
+          <div id="ensemble-bars" class="mt-3.5 space-y-2"></div>
+        </div>
+        <div class="subcard p-3 text-xs space-y-1">
+          <div class="font-semibold flex items-center justify-between">
+            <span>最终提交文件核验（2,168 行 · 0 缺失）</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]" style="color: var(--success)">单调性 100% 通过</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1 text-[var(--muted-foreground)]">
+            <div>点预测均值：<strong class="text-[var(--foreground)] num">142.44</strong> 辆/h</div>
+            <div>范围：<strong class="text-[var(--foreground)] num">[0.61, 596.47]</strong></div>
+            <div>90% 平均区间宽：<strong class="text-[var(--foreground)] num">78.66</strong> 辆</div>
+            <div>Q75 平均调度：<strong class="text-[var(--foreground)] num">164.53</strong> 辆/h</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Academic Rigor & Two-Round Audit Highlights -->
+    <div class="card p-4 sm:p-5">
+      <h3 class="text-sm sm:text-base font-bold mb-1">学术严谨性与两轮独立审阅整改亮点（摘自 ai_usage.md）</h3>
+      <p class="text-xs text-[var(--muted-foreground)] mb-3">本项目不仅追求指标提升，更经过两轮严格审阅核查，累计否决与实质性修正 11 项潜在泄露、数学疏漏与过度概括</p>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-1)">1. 零验证泄露与零重叠协议</div>
+          <p class="text-[var(--muted-foreground)]">清洗回归参数 <span class="num">atemp~temp</span> 仅在 <span class="num">≤2012-02-29</span> 拟合；变点基模型仅训至 <span class="num">05-31</span>、6 月起纯样本外监测；K-means 辅助分类器改用按天 5 折交叉拟合（OOF）杜绝样本内记忆。</p>
+        </div>
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-3)">2. 证伪错误定理与受控消融</div>
+          <p class="text-[var(--muted-foreground)]">证伪 <span class="num">φ(u,v)=log(e^u+e^v-1)</span> 凸性假证明（沿 <span class="num">u=v</span> 严格凹）并给出反例 <span class="num">2.0 vs 1.6458</span>；补算方案 4 无偏移对照（<span class="num">0.28613 vs 0.28568</span>）拆出真实净增量。</p>
+        </div>
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-4)">3. 诚实披露欠覆盖与排名边界</div>
+          <p class="text-[var(--muted-foreground)]">7–9 月覆盖不足 90% 经分段诊断主因在变点前低估（<span class="num">75.91%</span>）而非 8 月调整；明示测试集无真值、不把 9 月重训优势过度概括为全局最优；单线程 SHA-256 逐字节一致。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 1: Q1 EDA & AUDIT ==================== -->
+  <section id="panel-q1" class="hidden space-y-5">
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold">1.1 全部 7 类隐性数据质量与结构问题审计</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">显式 NaN 均为 0，但全字段物理值域、主键唯一性、相关性与连续恒值扫描共定位 7 类关键隐患（清洗后训练集 15,333 → 15,211 行）</p>
+        </div>
+        <div id="audit-filter" class="flex flex-wrap gap-1.5">
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer" data-cat="all" data-active="true">全部 (7)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer" data-cat="critical" data-active="false">严重错误 / 泄露 (3)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer" data-cat="sensor" data-active="false">传感器异常 (2)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--content)] text-xs cursor-pointer" data-cat="struct" data-active="false">结构特征 (2)</button>
+        </div>
+      </div>
+      <div id="audit-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </div>
+
+    <!-- Q1 Interactive Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">1.2 小时 × 工作日/非工作日平均需求曲线</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">工作日双峰通勤（8h 337.6 / 17h 377.1），非工作日午间平台（12–16h 259–273）</p>
+          </div>
+          <div id="q1-hourly-mode" class="flex gap-1">
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="cnt" data-active="true">总需求</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="registered" data-active="false">会员</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="casual" data-active="false">非会员</button>
+          </div>
+        </div>
+        <div id="chart-q1-hourly" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">气温（还原 °C）与需求倒 U 型非线性关系</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">31°C–35°C（temp ∈ (0.75,0.85]）达 250.8 辆/h 高位平台，&gt;35°C 回落</p>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">柱形：样本小时数</span>
+        </div>
+        <div id="chart-q1-temp" class="w-full overflow-x-auto"></div>
+      </div>
+    </div>
+
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">2011-01 至 2012-09 会员与非会员日需求趋势（14日滑动平均）</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">清晰呈现 2011 上半年上线爬坡、跨年增长与 2012-08 起会员独有的回落迹象（非会员保持平稳）</p>
+        </div>
+      </div>
+      <div id="chart-q1-trend" class="w-full overflow-x-auto"></div>
+    </div>
+
+    <!-- i.i.d. Analysis -->
+    <div class="card p-4 sm:p-5">
+      <h3 class="text-sm sm:text-base font-bold mb-2">1.3 机器学习问题定义与 i.i.d.（独立同分布）假设四重违背</h3>
+      <p class="text-xs text-[var(--muted-foreground)] mb-3">
+        本任务属<strong>有监督回归问题</strong>：每小时记录为样本，日历与气象属性为特征向量 x，总租车量 <span class="num">cnt</span> 为连续标记 y。训练集（2011-01~2012-09）与测试集（2012-10~12）<strong>严格不满足 i.i.d. 假设</strong>：
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-1)">① 时间非独立</div>
+          <p class="text-[var(--muted-foreground)]">相邻小时需求与气象具强自相关性，随机切分将退化为同日插值。</p>
+        </div>
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-2)">② 协变量偏移</div>
+          <p class="text-[var(--muted-foreground)]">测试集仅含秋冬（清洗均温 <span class="num">0.3869</span> vs 训练 <span class="num">0.5127</span>），且遭遇飓风桑迪。</p>
+        </div>
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--chart-3)">③ 概念漂移</div>
+          <p class="text-[var(--muted-foreground)]">2011→2012 跨年业务增长叠加 2012-08-11 后会员需求结构性下调。</p>
+        </div>
+        <div class="subcard p-3">
+          <div class="font-semibold mb-1" style="color: var(--error)">④ 特征机制退化</div>
+          <p class="text-[var(--muted-foreground)]"><span class="num">station_load</span> 训练相关性 <span class="num">0.9958</span>，测试集全列坍塌为 <span class="num">-1.0</span>。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 2: Q2 NUMPY LINEAR ==================== -->
+  <section id="panel-q2" class="hidden space-y-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-7">
+        <h2 class="text-base font-bold">2.1 特征编码（数值 vs One-Hot）与目标变换（cnt vs log1p）对比</h2>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">严格未来 3 个月验证（训 ≤ 2012-06-30，验 2012-07~09，n=2,208），纯 NumPy 实现 OLS / Ridge / Mini-batch GD</p>
+        <div id="chart-q2-matrix" class="w-full overflow-x-auto"></div>
+        <div class="overflow-x-auto mt-3">
+          <table>
+            <thead>
+              <tr>
+                <th>特征方案</th>
+                <th>维数</th>
+                <th>OLS (cnt)</th>
+                <th>OLS (log1p)</th>
+                <th>Ridge α=10 (固定)</th>
+                <th>Ridge 嵌套选参 (α=1000)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="font-medium">直接数值输入 (numeric)</td>
+                <td class="num">12</td>
+                <td class="num">1.31027</td>
+                <td class="num">1.00036</td>
+                <td class="num">1.00058</td>
+                <td class="num">0.99483</td>
+              </tr>
+              <tr>
+                <td class="font-medium">One-Hot 编码 (drop-first)</td>
+                <td class="num">53</td>
+                <td class="num">1.05548</td>
+                <td class="num font-semibold" style="color: var(--chart-1)">0.60983</td>
+                <td class="num font-semibold" style="color: var(--chart-1)">0.60935</td>
+                <td class="num font-bold" style="color: var(--success)">0.60211</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between gap-3">
+        <div class="space-y-3">
+          <h3 class="text-sm sm:text-base font-bold">理论原理解析与闭式解一致性核验</h3>
+          <div class="subcard p-3 text-xs">
+            <div class="font-semibold mb-1" style="color: var(--chart-1)">为何 One-Hot 远优于直接数值？（模型假设视角）</div>
+            <p class="text-[var(--muted-foreground)]">线性模型假定输出随数值特征全局单调等距变化，直接输入 <span class="num">hr (0–23)</span> 强迫 23 时与 0 时相距最远且无法表达早晚双峰；drop-first One-Hot 为各小时/月份/星期赋予独立截距，<span class="num">log1p</span> 下 RMSLE 由 <span class="num">1.0004 → 0.6098</span>。</p>
+          </div>
+          <div class="subcard p-3 text-xs">
+            <div class="font-semibold mb-1" style="color: var(--chart-2)">为何 log(1+cnt) 远优于直接拟合 cnt？（损失对齐视角）</div>
+            <p class="text-[var(--muted-foreground)]">直接拟合 <span class="num">cnt</span> 优化原始空间 MSE，高峰大值主导梯度且易出负预测；令 <span class="num">z=log(1+cnt)</span> 后最小化 z 空间 MSE 与 <strong>RMSLE 严格等价</strong>，反变换天然非负并将线性叠加转为乘性倍率（<span class="num">1.0555 → 0.6098</span>）。</p>
+          </div>
+        </div>
+        <div class="subcard p-3 text-xs space-y-1.5">
+          <div class="font-semibold">闭式解 vs 小批量梯度下降一致性验证（α = 10.0）</div>
+          <div class="grid grid-cols-2 gap-2 text-[var(--muted-foreground)]">
+            <div>闭式解范数 <span class="num">‖w_CF‖₂</span>：<strong class="text-[var(--foreground)] num">4.41956</strong></div>
+            <div>闭式解验证 RMSLE：<strong class="text-[var(--foreground)] num">0.60935</strong></div>
+            <div>固定步长 GD 差 L2：<strong class="text-[var(--foreground)] num">0.02975</strong></div>
+            <div>固定 GD RMSLE：<strong class="text-[var(--foreground)] num">0.61029</strong></div>
+            <div>退火步长 GD 差 L2：<strong style="color: var(--success)" class="num">0.02210</strong></div>
+            <div>相对参数误差：<strong style="color: var(--success)" class="num">0.50%</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q2 Interactive GD Convergence Chart -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">2.2 小批量梯度下降收敛诊断（α=10, batch_size=256）</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">交互切换学习率实验与特征标准化实验，悬浮查看逐 Epoch 损失与发散告警</p>
+        </div>
+        <div id="q2-gd-mode" class="flex gap-1.5">
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="lr" data-active="true">(a) 学习率对比 (One-Hot)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="std" data-active="false">(b) 特征标准化对比 (Numeric)</button>
+        </div>
+      </div>
+      <div id="chart-q2-gd" class="w-full overflow-x-auto"></div>
+      <div id="q2-gd-callout" class="mt-2.5 text-xs p-3 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 3: Q3 VALIDATION & TREES ==================== -->
+  <section id="panel-q3" class="hidden space-y-5">
+    <!-- Temporal CV Timeline & Leakage Warning -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-7">
+        <h2 class="text-base font-bold">3.1 三折扩展窗口 3 个月前滚时序验证 vs 随机 5 折</h2>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">
+          严格模拟“提前预测未来 3 个月”任务结构（共评估 6,621 条次，去重 5,133 小时；注：5 月与 7 月在相邻折重复评价，三折非独立样本）
+        </p>
+        <div class="space-y-2.5 text-xs">
+          <div class="subcard p-3">
+            <div class="flex justify-between mb-1"><span class="font-semibold">Fold 1（春季外推）</span><span class="num text-[var(--muted-foreground)]">训 ≤2012-02 → 验 2012-03~05 (2,205h)</span></div>
+            <div class="w-full h-3 rounded-full overflow-hidden flex bg-[var(--card)] border border-[var(--card-border)]">
+              <div style="width:66.7%; background: var(--chart-1); opacity: 0.55"></div>
+              <div style="width:14.3%; background: var(--chart-3)"></div>
+            </div>
+          </div>
+          <div class="subcard p-3">
+            <div class="flex justify-between mb-1"><span class="font-semibold">Fold 2（春夏过渡）</span><span class="num text-[var(--muted-foreground)]">训 ≤2012-04 → 验 2012-05~07 (2,208h)</span></div>
+            <div class="w-full h-3 rounded-full overflow-hidden flex bg-[var(--card)] border border-[var(--card-border)]">
+              <div style="width:76.2%; background: var(--chart-1); opacity: 0.55"></div>
+              <div style="width:14.3%; background: var(--chart-3)"></div>
+            </div>
+          </div>
+          <div class="subcard p-3">
+            <div class="flex justify-between mb-1"><span class="font-semibold">Fold 3（盛夏秋初）</span><span class="num text-[var(--muted-foreground)]">训 ≤2012-06 → 验 2012-07~09 (2,208h)</span></div>
+            <div class="w-full h-3 rounded-full overflow-hidden flex bg-[var(--card)] border border-[var(--card-border)]">
+              <div style="width:85.7%; background: var(--chart-1); opacity: 0.55"></div>
+              <div style="width:14.3%; background: var(--chart-3)"></div>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-4 text-xs text-[var(--muted-foreground)] mt-2.5">
+          <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--chart-1); opacity: 0.55"></span>历史训练集 (2011-01 起扩展)</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--chart-3)"></span>未来 3 个月验证窗</span>
+        </div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">验证陷阱反面实证：随机 K 折乐观偏差 & 泄露灾难</h3>
+          <div class="mt-3 space-y-2.5 text-xs">
+            <div class="subcard p-3">
+              <div class="flex justify-between items-center">
+                <span class="font-semibold">LightGBM（90 维增强特征）</span>
+                <span class="px-2 py-0.5 rounded font-medium num" style="color: var(--warning); background: var(--card)">乐观偏差 +0.0214</span>
+              </div>
+              <div class="mt-1.5 flex justify-between text-[var(--muted-foreground)]">
+                <span>随机 5 折 CV：<strong class="text-[var(--foreground)] num">0.33131</strong></span>
+                <span>前滚时序 CV：<strong class="text-[var(--foreground)] num">0.35272</strong></span>
+              </div>
+              <p class="text-[var(--muted-foreground)] mt-1">随机划分用同日相邻小时预测中间小时，实质为“同日插值”且泄露未来趋势。</p>
+            </div>
+            <div class="subcard p-3" style="border-color: var(--error)">
+              <div class="flex justify-between items-center">
+                <span class="font-semibold" style="color: var(--error)">station_load 目标泄露灾难实验</span>
+                <span class="num font-bold" style="color: var(--error)">×14 倍崩溃</span>
+              </div>
+              <div class="mt-1.5 grid grid-cols-3 gap-1.5 text-center">
+                <div class="p-1.5 rounded bg-[var(--card)]">
+                  <div class="text-[var(--muted-foreground)]">随机 5 折</div>
+                  <div class="num font-bold">0.2356</div>
+                </div>
+                <div class="p-1.5 rounded bg-[var(--card)]">
+                  <div class="text-[var(--muted-foreground)]">含泄露时序</div>
+                  <div class="num font-bold">0.2091</div>
+                </div>
+                <div class="p-1.5 rounded bg-[var(--card)]" style="border: 1px solid var(--error)">
+                  <div style="color: var(--error)">模拟测试=-1</div>
+                  <div class="num font-bold" style="color: var(--error)">2.9343!</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Decision Tree Depth Curve & Model Family Comparison -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-5">
+        <h3 class="text-sm sm:text-base font-bold">3.2 单棵决策树剪枝深度：经典偏差-方差 U 型曲线</h3>
+        <p class="text-xs text-[var(--muted-foreground)] mb-3">max_depth=10 达时序验证谷底 0.4531（同折选参成绩）；不剪枝过拟合至 0.4790</p>
+        <div id="chart-q3-depth" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">四类模型族与混合增强架构时序对比</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">按折切换查看各模型跨季表现与偏差-方差演变</p>
+          </div>
+          <div id="q3-fold-sel" class="flex gap-1">
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="mean" data-active="true">3折均值</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="f1" data-active="false">Fold 1</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="f2" data-active="false">Fold 2</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="f3" data-active="false">Fold 3</button>
+          </div>
+        </div>
+        <div id="chart-q3-models" class="w-full overflow-x-auto"></div>
+      </div>
+    </div>
+
+    <!-- Feature Availability 4-Tier Ablation -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">3.3 特征可获取性四层消融（课程离线测试表 vs 真实提前 3 个月部署）</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">明确区分离线测试表给定条件与真实部署边界，实证混合架构不依赖未来观测缺测计数或显式前瞻天气</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <div id="chart-q3-ablation" class="lg:col-span-6 w-full overflow-x-auto"></div>
+        <div class="lg:col-span-6 overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th>可获取性层级</th>
+                <th>维数</th>
+                <th>LightGBM 3折均值</th>
+                <th>Stage-1+LGBM-ET</th>
+                <th>边界结论</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="font-medium">Tier 1 课程离线全表</td>
+                <td class="num">90</td>
+                <td class="num">0.35272</td>
+                <td class="num font-semibold">0.33522</td>
+                <td class="text-[var(--muted-foreground)]">离线基准</td>
+              </tr>
+              <tr>
+                <td class="font-medium">Tier 2 剔除3个观测缺测计数</td>
+                <td class="num">87</td>
+                <td class="num">0.35320</td>
+                <td class="num font-bold" style="color: var(--success)">0.33419</td>
+                <td style="color: var(--success)">去缺测反微优 -0.0010</td>
+              </tr>
+              <tr>
+                <td class="font-medium">Tier 3 去显式前瞻与整日天气</td>
+                <td class="num">73</td>
+                <td class="num">0.37976</td>
+                <td class="num font-semibold" style="color: var(--success)">0.33469</td>
+                <td class="text-[var(--muted-foreground)]">仍含当小时实测天气</td>
+              </tr>
+              <tr>
+                <td class="font-medium">Tier 4 纯日历 + 天文日照</td>
+                <td class="num">37</td>
+                <td class="num" style="color: var(--warning)">0.57205</td>
+                <td class="num text-[var(--muted-foreground)]">—</td>
+                <td class="text-[var(--muted-foreground)]">零天气印证气象核心价值</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 4: Q4 DRIFT & DECOMPOSITION ==================== -->
+  <section id="panel-q4" class="hidden space-y-5">
+    <!-- Changepoint Interactive Panel -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold">4.1 严格纯样本外变点检测（训 ≤2012-05-31，06-01 起监测，零重叠）</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">6–8月零9月标签窗与 6–9月全窗双窗阶跃 SSE 一致锁定：会员全体 <strong class="text-[var(--foreground)] num">2012-08-11</strong>、工作日高峰 <strong class="text-[var(--foreground)] num">2012-08-10</strong></p>
+        </div>
+        <div id="q4-cp-mode" class="flex flex-wrap gap-1">
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="roll" data-active="true">滑窗残差</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="cusum" data-active="false">CUSUM 累积和</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="r2" data-active="false">阶跃 R² 剖面</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div id="chart-q4-cp" class="lg:col-span-7 w-full overflow-x-auto"></div>
+        <div class="lg:col-span-5 flex flex-col justify-between gap-3">
+          <div>
+            <h4 class="text-xs font-bold text-[var(--muted-foreground)] mb-1.5">24 小时会员相对基模型残差变化（≥08-11 vs 之前）</h4>
+            <div id="chart-q4-hrshift" class="w-full overflow-x-auto"></div>
+          </div>
+          <div class="subcard p-3 text-xs space-y-1">
+            <div class="font-semibold">双口径效应量（观测变化描述，非因果识别）</div>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[var(--muted-foreground)]">
+              <div>会员全体相对残差：<strong style="color: var(--error)" class="num">-9.10%</strong></div>
+              <div>原始均值：<span class="num">167.3 → 151.7 (-9.34%)</span></div>
+              <div>工作日高峰残差：<strong style="color: var(--error)" class="num">-17.99%</strong></div>
+              <div>原始均值：<span class="num">393.3 → 331.5 (-15.73%)</span></div>
+              <div>非会员对照组：<strong style="color: var(--success)" class="num">+7.55%</strong></div>
+              <div>阶跃拟合优度：<span class="num">R²=0.054 (无下行)</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controlled Drift Ablation & Decomposition -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-8">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">4.2 应对漂移 8 种策略与同窗口受控漂移开关消融</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">以整月 2012-09 (ValSep, n=720) 为主验证指标；折内仅用 ≤08-31 检出 08-11，杜绝 9 月标签泄露</p>
+          </div>
+          <div id="q4-strat-metric" class="flex gap-1">
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="sep" data-active="true">整月 2012-09 (主)</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="mid" data-active="false">09-10~30 (补)</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="q3" data-active="false">Q3 3折 (无漂移)</button>
+          </div>
+        </div>
+        <div id="chart-q4-strats" class="w-full overflow-x-auto"></div>
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div class="subcard p-2.5">
+            <div class="text-[var(--muted-foreground)]">受控开漂移：基线 LGBM</div>
+            <div class="num font-bold mt-0.5">0.30062 → <span style="color: var(--success)">0.29393</span></div>
+            <div class="text-[var(--muted-foreground)] num">净改善 -0.00669</div>
+          </div>
+          <div class="subcard p-2.5">
+            <div class="text-[var(--muted-foreground)]">受控开漂移：7模型超集集成</div>
+            <div class="num font-bold mt-0.5">0.25590 → <span style="color: var(--success)">0.25322</span></div>
+            <div class="text-[var(--muted-foreground)] num">净改善 -0.00268 (9月验证)</div>
+          </div>
+          <div class="subcard p-2.5">
+            <div class="text-[var(--muted-foreground)]">方案 4 中间对照拆解</div>
+            <div class="num font-bold mt-0.5">4a: 0.28613 → 4b: 0.28568</div>
+            <div class="text-[var(--muted-foreground)]">分组偏移净增仅 <span class="num">-0.00045</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-4 flex flex-col justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">4.3 目标分解理论证伪与经验偏置</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">在 RMSLE 下“分别预测 casual+registered 再相加”<strong>并不必然更优，也无固定低估定理</strong>：</p>
+          <div class="subcard p-3 mt-2.5 text-xs space-y-2">
+            <div>
+              <div class="font-semibold" style="color: var(--chart-3)">聚合函数非全局凸</div>
+              <div class="num text-[var(--muted-foreground)] mt-0.5">φ(u,v) = log(e^u + e^v − 1)</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">沿 <span class="num">u=v</span> 二阶导 <span class="num">−2e^u / (2e^u−1)² &lt; 0</span>（严格凹），故不能用 Jensen 不等式声称必然低估。</div>
+            </div>
+            <div class="pt-2 border-t border-[var(--card-border)]">
+              <div class="font-semibold" style="color: var(--chart-1)">反例（分开预测反而高估）</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">若 <span class="num">(c,r)</span> 各以 0.5 概率取 <span class="num">(0,0)</span> 或 <span class="num">(3,3)</span>：分开预测相加得 <strong class="num text-[var(--foreground)]">2.000</strong>，直接预测总量得 <strong class="num text-[var(--foreground)]">√7−1 ≈ 1.646</strong>。</div>
+            </div>
+            <div class="pt-2 border-t border-[var(--card-border)]">
+              <div class="font-semibold" style="color: var(--success)">本次数据实测经验偏差</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">2012-07~09 窗口中原始分解对数均值较直接法偏低 <strong class="num text-[var(--foreground)]">-0.02863</strong>；尾部 15% 经验偏置校准使 Q3 三折由 <span class="num">0.35271 → 0.33553</span>。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- K-means Clustering -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">4.4 K-means (K=3) 24 小时归一化日需求曲线聚类与无泄露特征检验</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">基于 569 个完整 24h 训练日（轮廓系数 K=2: 0.592, K=3: 0.444, K=4: 0.303, K=5: 0.192），点击切换高亮点簇</p>
+        </div>
+        <div id="q4-km-sel" class="flex flex-wrap gap-1">
+          <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="all" data-active="true">全部 3 类</button>
+          <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="c0" data-active="false">C0 晴好通勤 (330天)</button>
+          <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="c1" data-active="false">C1 周末休闲 (184天)</button>
+          <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="c2" data-active="false">C2 雨天工作日 (55天)</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div id="chart-q4-kmeans" class="lg:col-span-7 w-full overflow-x-auto"></div>
+        <div class="lg:col-span-5 flex flex-col justify-between gap-3">
+          <div id="chart-q4-km-wd" class="w-full overflow-x-auto"></div>
+          <div class="subcard p-3 text-xs">
+            <div class="font-semibold mb-1">聚类结果能否作为特征？</div>
+            <p class="text-[var(--muted-foreground)]">
+              ① <strong>严禁直接使用</strong>（依赖全天真实 <span class="num">cnt</span>，属目标泄露）；② 按天 5 折交叉拟合（OOF）随机森林预测软概率入模，Q3 三折 CV 为 <strong class="num text-[var(--foreground)]">0.36233</strong>（略劣于基线 <span class="num">0.35927</span>）。故仅作探索诊断工具，据此发现 3 个“桥接工作日”（<span class="num">2011-11-25, 12-23, 12-30</span>）并派生纯日历特征。
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB 5: Q5 UQ, SANDY & DISPATCH ==================== -->
+  <section id="panel-q5" class="hidden space-y-5">
+    <!-- 5.1 Prediction Intervals + Honest Segmented Attribution -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-7">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold">5.1 90% 局部尺度残差共形预测（Local CQR + OOD）双口径评估</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">统一执行交付单调规则 <span class="num">0 ≤ lower ≤ cnt ≤ dispatch ≤ upper</span></p>
+          </div>
+          <div id="q5-val-sel" class="flex gap-1">
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="3m" data-active="true">7–9月 (3个月任务窗)</button>
+            <button class="seg-btn px-2 py-1 rounded border border-[var(--border)] text-xs cursor-pointer" data-val="1m" data-active="false">2012-09 (漂移后单月)</button>
+          </div>
+        </div>
+        <div id="q5-interval-table" class="overflow-x-auto"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">3 个月欠覆盖事后分段归因（诚实诊断）</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            7–9 月整体覆盖率（<span class="num">84.96% / 85.60%</span>）低于 90% 名义水平。按切点 <span class="num">2012-08-11</span> 分段拆解后发现：
+          </p>
+          <div class="mt-3 space-y-2.5 text-xs">
+            <div class="subcard p-3">
+              <div class="flex justify-between font-semibold">
+                <span>变点前（07-01 ~ 08-10，n=984h）</span>
+                <span class="num" style="color: var(--error)">覆盖率 75.91% (重训 78.25%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--card)] overflow-hidden mt-1.5 flex">
+                <div style="width:75.91%; background: var(--chart-1)"></div>
+                <div style="width:22.56%; background: var(--error)"></div>
+                <div style="width:1.53%; background: var(--warning)"></div>
+              </div>
+              <div class="text-[var(--muted-foreground)] mt-1.5">237 次漏失中 <strong class="text-[var(--foreground)] num">222 次 (93.7%)</strong> 真实需求高于上界（7 月单月仅 76.21%）。</div>
+            </div>
+            <div class="subcard p-3">
+              <div class="flex justify-between font-semibold">
+                <span>变点后（08-11 ~ 09-30，n=1,224h）</span>
+                <span class="num" style="color: var(--success)">覆盖率 92.24% (重训 91.50%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-[var(--card)] overflow-hidden mt-1.5 flex">
+                <div style="width:92.24%; background: var(--success)"></div>
+                <div style="width:2.94%; background: var(--error)"></div>
+                <div style="width:4.82%; background: var(--warning)"></div>
+              </div>
+              <div class="text-[var(--muted-foreground)] mt-1.5">漏失方向反转，95 次中 <strong class="text-[var(--foreground)] num">59 次 (62.1%)</strong> 低于下界（重训版 90/104 次）。</div>
+            </div>
+          </div>
+        </div>
+        <div class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--card-border)]">
+          结论：3 个月欠覆盖主因在<strong>变点前盛夏需求低估与跨月校准不稳</strong>，不能简单归咎于 8 月调整。
+        </div>
+      </div>
+    </div>
+
+    <!-- 5.2 Interactive Test Period Forecast & Hurricane Sandy Explorer -->
+    <div class="card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">5.2 测试期（2012-10 ~ 12）90% 预测区间、Q75 调度与极端天气交互浏览器</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">基于最终交付 <span class="num">submission_q5.csv</span>（2,168 小时）真实预测数据；悬浮任意小时查看天气、区间与缺测告警</p>
+        </div>
+        <div id="q5-win-sel" class="flex flex-wrap gap-1.5">
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="sandy" data-active="true">🌀 飓风桑迪 (10-27~11-01)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="winter" data-active="false">❄️ 冬季风暴 (12-25~12-27)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="normal" data-active="false">☀️ 常规秋季 (10-08~10-10)</button>
+          <button class="seg-btn px-2.5 py-1 rounded-lg border border-[var(--border)] text-xs cursor-pointer" data-val="daily92" data-active="false">📅 全部 92 天日均总览</button>
+        </div>
+      </div>
+
+      <div class="mb-3 px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--card-border)] text-xs flex flex-wrap items-center justify-between gap-2">
+        <span id="q5-win-desc" class="text-[var(--muted-foreground)]"></span>
+        <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">注：测试集无真实 cnt 标签，测试期真实覆盖率不可知</span>
+      </div>
+
+      <div id="chart-q5-forecast" class="w-full overflow-x-auto"></div>
+
+      <!-- Unified 3-Tier Extreme Weather Table -->
+      <div class="mt-4 pt-3 border-t border-[var(--card-border)]">
+        <h4 class="text-xs font-bold mb-2 text-[var(--muted-foreground)]">三档统一极端天气口径：稀缺度、验证集压力测试与 OOD 触发核查</h4>
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th>极端天气筛选口径</th>
+                <th>训练集样本</th>
+                <th>测试集样本</th>
+                <th>Val 2012-09 (n / RMSLE / 覆盖)</th>
+                <th>Val 2012-07~09 (n / RMSLE / 覆盖)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="font-medium">Tier A：恶劣雨雪小时 (ws ≥ 3)</td>
+                <td class="num">1,262 (8.30%)</td>
+                <td class="num">160 (7.38%)</td>
+                <td class="num">44h / 0.3935 / 97.7%</td>
+                <td class="num">130h / 0.4290 / 86.9% (严 84.6%)</td>
+              </tr>
+              <tr>
+                <td class="font-medium">Tier B：恶劣降水日/时段 (ws≥3 或雨≥6h)</td>
+                <td class="num">2,367 (15.56%)</td>
+                <td class="num">273 (12.59%)</td>
+                <td class="num">93h / 0.3251 / 96.8%</td>
+                <td class="num">243h / 0.3696 / 87.6% (严 83.5%)</td>
+              </tr>
+              <tr>
+                <td class="font-medium">Tier C：强风暴 (ws≥3 & hum≥0.85 & wind≥0.35)</td>
+                <td class="num">93 (0.61%) <span class="text-[var(--muted-foreground)]">(清洗前91)</span></td>
+                <td class="num">21 (0.97%)</td>
+                <td class="text-[var(--muted-foreground)]">仅 1h（极端稀缺）</td>
+                <td class="text-[var(--muted-foreground)]">仅 3h（极端稀缺）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5.3 Interactive Newsvendor Simulator & Cost Comparison -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="card p-4 sm:p-5 lg:col-span-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold">5.3 报童调度决策互动实验室（Newsvendor）</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">拖动缺车/多调成本比 <span class="num">c_u / c_o</span>，观察临界分位数 <span class="num">p* = c_u/(c_u+c_o)</span> 与非对称期望成本曲线变化</p>
+          </div>
+        </div>
+        <div class="subcard p-3 mb-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <label for="nv-ratio" class="font-medium">缺车损失 / 多调成本比 <span class="num">c_u / c_o</span>：</label>
+            <div class="flex items-center gap-2">
+              <strong id="nv-ratio-val" class="text-sm num" style="color: var(--primary)">3.0×</strong>
+              <button id="nv-reset" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-xs cursor-pointer">恢复题目设定 (3.0×)</button>
+            </div>
+          </div>
+          <input id="nv-ratio" type="range" min="0.5" max="9.0" step="0.5" value="3.0" class="w-full accent-[var(--primary)] cursor-pointer" />
+          <div class="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+            <div class="p-2 rounded bg-[var(--card)] border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">最优分位数 p*</div>
+              <div id="nv-pstar" class="text-sm font-bold num" style="color: var(--chart-1)">75.0%</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--card)] border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">高峰示例调度 d*</div>
+              <div id="nv-dstar" class="text-sm font-bold num" style="color: var(--chart-4)">449 辆</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--card)] border border-[var(--card-border)]">
+              <div class="text-[var(--muted-foreground)]">相对点预测降本</div>
+              <div id="nv-saving" class="text-sm font-bold num" style="color: var(--success)">-16.8%</div>
+            </div>
+          </div>
+        </div>
+        <div id="chart-q5-nv" class="w-full overflow-x-auto"></div>
+      </div>
+
+      <div class="card p-4 sm:p-5 lg:col-span-6 flex flex-col justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">非对称成本（c_o=1, c_u=3）全口径验证成本对比（表 11）</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">如实呈现四套验证口径下各方案的每小时平均成本与最优者，不夸大单一模型排名</p>
+          <div class="overflow-x-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>验证窗口与口径</th>
+                  <th>点预测</th>
+                  <th>1.2×基线</th>
+                  <th>独立树 Q75</th>
+                  <th>主用 LocSig75</th>
+                  <th>窗口最低</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-medium">2012-09 重训近似</td>
+                  <td class="num">51.24</td>
+                  <td class="num">40.13</td>
+                  <td class="num">42.28</td>
+                  <td class="num font-bold" style="color: var(--success)">33.59</td>
+                  <td class="text-xs" style="color: var(--success)">LocSig (-34.5%)</td>
+                </tr>
+                <tr>
+                  <td class="font-medium">2012-09 严格固定</td>
+                  <td class="num font-bold" style="color: var(--chart-1)">41.11</td>
+                  <td class="num">58.26</td>
+                  <td class="num">42.28</td>
+                  <td class="num">43.24</td>
+                  <td class="text-xs">点预测* (偶然高估)</td>
+                </tr>
+                <tr>
+                  <td class="font-medium">2012-07~09 重训</td>
+                  <td class="num">69.32</td>
+                  <td class="num">52.51</td>
+                  <td class="num font-bold" style="color: var(--chart-2)">45.07</td>
+                  <td class="num">48.74</td>
+                  <td class="text-xs">独立树 (Loc -29.7%)</td>
+                </tr>
+                <tr>
+                  <td class="font-medium">2012-07~09 固定</td>
+                  <td class="num">76.59</td>
+                  <td class="num">51.77</td>
+                  <td class="num font-bold" style="color: var(--chart-2)">45.07</td>
+                  <td class="num">49.07</td>
+                  <td class="text-xs">独立树 (Loc -35.9%)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="subcard p-3 text-xs space-y-1.5 text-[var(--muted-foreground)]">
+          <div><strong class="text-[var(--foreground)]">整车取整敏感性：</strong>9 月重训连续 <span class="num">33.59</span> / 四舍五入 <span class="num">33.61</span> / 向上取整 <span class="num">33.47</span>（成本差 ≤ <span class="num">0.21</span>），落地排班直接取整几乎无损。</div>
+          <div><strong class="text-[var(--foreground)]">尺度与选型说明：</strong><span class="num">m_sig</span> 以 L1 损失估计绝对残差条件中位数，测试部署乘数由 9 月校准集标定为 <span class="num">z_sig75 = 1.1403</span>；最终提交保留 <span class="num">LocSig75</span> 系看重漂移后 9 月的适应表现（测试集无真值，无法判定绝对最优）。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="max-w-7xl mx-auto px-4 sm:px-6 py-4 mt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)] flex flex-wrap items-center justify-between gap-2">
+  <span>全部图表与指标均直读自项目原始输出（<span class="num">metrics_summary.json / train.csv / test.csv / submission_q5.csv</span>），未改动任何项目源文件</span>
+  <span class="num">Python 3.12.2 · LightGBM 4.7.0 · scikit-learn 1.10.0 · SEED=42</span>
+</footer>
+
+<script>
+// ==================== REAL EXTRACTED PROJECT DATA ====================
+const DATA = {"hourly":{"0":{"cnt":[65.8,51.4,40.0,20.1,6.0,6.4,13.6,30.8,75.6,124.5,188.0,229.9,269.4,272.6,266.1,263.1,259.4,240.1,211.8,177.4,132.0,107.7,88.7,64.4],"casual":[13.0,9.6,8.4,5.4,1.7,1.4,3.0,6.8,15.7,33.7,60.3,81.1,95.8,103.7,104.7,103.9,97.5,86.7,67.2,53.5,37.1,28.8,22.4,14.8],"registered":[52.8,41.8,31.5,14.6,4.3,5.1,10.7,23.9,59.9,90.8,127.7,148.8,173.7,168.9,161.4,159.1,161.9,153.4,144.5,124.0,94.9,78.9,66.3,49.6]},"1":{"cnt":[26.6,12.4,6.4,3.8,4.0,17.8,74.4,208.0,337.6,172.4,98.6,114.4,145.0,142.5,131.3,142.7,210.3,377.1,357.8,252.9,185.1,138.8,103.3,65.0],"casual":[5.7,3.0,1.6,0.7,0.6,1.0,3.5,9.8,17.4,18.7,24.3,28.4,30.9,31.8,34.0,34.5,36.2,43.7,40.0,32.4,25.0,19.8,15.8,10.5],"registered":[20.9,9.4,4.8,3.1,3.4,16.8,70.9,198.3,320.3,153.6,74.3,86.0,114.1,110.8,97.3,108.2,174.0,333.4,317.8,220.5,160.1,118.9,87.5,54.5]}},"trend":[["11-01-01",250,491,741],["11-01-08",102,863,965],["11-01-15",66,901,967],["11-01-22",65,895,960],["11-01-29",75,829,904],["11-02-05",65,874,939],["11-02-12",88,1056,1144],["11-02-19",182,1205,1387],["11-02-26",220,1173,1393],["11-03-05",217,1143,1360],["11-03-12",218,1119,1338],["11-03-19",342,1200,1543],["11-03-26",436,1367,1803],["11-04-02",331,1274,1604],["11-04-09",395,1327,1722],["11-04-16",464,1466,1930],["11-04-23",515,1739,2253],["11-04-30",687,2258,2945],["11-05-07",700,2491,3191],["11-05-14",624,2558,3182],["11-05-21",705,2630,3335],["11-05-28",802,2670,3472],["11-06-04",861,2664,3525],["11-06-11",829,2661,3490],["11-06-18",749,2770,3520],["11-06-25",775,2803,3578],["11-07-02",867,2860,3727],["11-07-09",1038,2730,3769],["11-07-16",1022,2649,3671],["11-07-23",808,2609,3418],["11-07-30",676,2486,3161],["11-08-06",696,2534,3229],["11-08-13",771,2574,3345],["11-08-20",766,2583,3349],["11-08-27",678,2552,3230],["11-09-03",706,2702,3407],["11-09-10",739,2362,3101],["11-09-17",685,2326,3011],["11-09-24",647,2696,3343],["11-10-01",590,2646,3235],["11-10-08",608,2696,3304],["11-10-15",728,2538,3267],["11-10-22",730,2461,3191],["11-10-29",555,2350,2905],["11-11-05",445,2336,2781],["11-11-12",427,2473,2900],["11-11-19",403,2348,2751],["11-11-26",412,1870,2282],["11-12-03",356,1930,2286],["11-12-10",239,2218,2457],["11-12-17",184,2213,2397],["11-12-24",152,2130,2282],["11-12-31",204,1541,1744],["12-01-07",271,1595,1866],["12-01-14",231,2050,2281],["12-01-21",149,2000,2150],["12-01-28",196,2127,2323],["12-02-04",262,2501,2763],["12-02-11",191,2527,2718],["12-02-18",193,2407,2600],["12-02-25",275,2448,2723],["12-03-03",292,2508,2800],["12-03-10",334,2680,3013],["12-03-17",682,3129,3811],["12-03-24",1025,3471,4496],["12-03-31",937,3473,4410],["12-04-07",1061,3487,4548],["12-04-14",1152,3492,4644],["12-04-21",1043,3606,4649],["12-04-28",774,3362,4136],["12-05-05",688,3349,4037],["12-05-12",969,3746,4715],["12-05-19",1061,3731,4792],["12-05-26",1108,3637,4745],["12-06-02",1191,3541,4732],["12-06-09",1216,3970,5186],["12-06-16",1149,4247,5396],["12-06-23",1080,3926,5006],["12-06-30",1000,3911,4912],["12-07-07",1048,3811,4860],["12-07-14",1055,3808,4863],["12-07-21",908,3910,4818],["12-07-28",987,4026,5013],["12-08-04",1116,4291,5407],["12-08-11",1075,4110,5184],["12-08-18",1147,3758,4904],["12-08-25",1098,3525,4623],["12-09-01",1005,3483,4488],["12-09-08",1025,3388,4413],["12-09-15",1108,3639,4747],["12-09-22",1082,3874,4957],["12-09-29",1004,3898,4902],["12-09-30",1000,3879,4879]],"temp":[[1.2,29.5,1.0,28.6,33],[3.6,34.0,1.5,32.5,84],[5.4,42.1,1.7,40.4,211],[7.5,53.6,2.8,50.8,691],[9.4,55.4,3.9,51.5,749],[11.5,71.7,6.9,64.8,1090],[13.5,86.0,10.0,76.0,971],[15.6,100.8,14.6,86.2,1226],[17.6,114.2,18.1,96.1,847],[19.7,125.0,24.7,100.3,1187],[21.7,138.1,26.0,112.1,978],[23.8,151.8,29.2,122.7,1416],[25.8,151.8,32.7,119.1,1357],[27.9,168.2,37.0,131.2,1698],[29.9,220.2,54.0,166.2,1074],[31.9,250.6,62.3,188.3,890],[33.9,250.8,65.1,185.7,351],[36.0,245.6,62.3,183.3,274],[37.9,221.9,55.1,166.8,66],[39.5,217.3,52.4,164.9,18]],"gd":{"oh_lr005":[5.829,3.555,2.21,1.409,0.93,0.643,0.471,0.368,0.305,0.268,0.245,0.231,0.222,0.217,0.213,0.211,0.209,0.208,0.208,0.207,0.207,0.206,0.206,0.205,0.205,0.205,0.205,0.204,0.204,0.204,0.204,0.203,0.203,0.203,0.203,0.199],"oh_lr02":[1.387,0.362,0.229,0.211,0.207,0.206,0.204,0.203,0.203,0.202,0.201,0.201,0.2,0.2,0.2,0.199,0.199,0.199,0.198,0.198,0.198,0.198,0.197,0.197,0.197,0.197,0.197,0.197,0.197,0.196,0.196,0.196,0.196,0.196,0.196,0.195],"oh_lr08":[0.212,0.204,0.202,0.2,0.199,0.198,0.198,0.197,0.196,0.197,0.197,0.196,0.196,0.196,0.196,0.196,0.196,0.197,0.196,0.196,0.196,0.196,0.196,0.196,0.197,0.196,0.197,0.196,0.197,0.196,0.196,0.196,0.197,0.198,0.197,0.197],"oh_lr25":[3.474,3652.816,2094260.93,2354630098.146,null],"num_std_05":[0.587,0.539,0.538,0.538,0.538,0.538,0.538,0.539,0.538,0.538,0.538,0.538,0.538,0.539,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538,0.538],"num_raw_001":[1.041,0.991,0.964,0.945,0.928,0.914,0.901,0.889,0.879,0.869,0.86,0.851,0.843,0.836,0.828,0.821,0.814,0.808,0.802,0.796,0.791,0.786,0.781,0.776,0.772,0.768,0.763,0.759,0.755,0.754,0.748,0.745,0.742,0.738,0.735,0.682],"num_raw_005":[0.93,0.878,0.839,0.798,0.772,0.752,0.761,0.722,0.71,0.707,0.693,0.683,0.675,0.684,0.674,0.659,0.653,0.649,0.648,0.644,0.638,0.638,0.634,0.629,0.625,0.623,0.623,0.617,0.615,0.615,0.611,0.61,0.622,0.606,0.609,0.578]},"drift":{"reg_all":[["06-01",-0.261,-0.35,null],["06-03",0.031,-0.17,null],["06-05",0.095,0.05,null],["06-07",0.118,0.23,null],["06-09",0.16,0.24,0.005],["06-11",0.151,0.34,0.006],["06-13",0.109,0.31,0.005],["06-15",0.08,0.17,0.003],["06-17",0.076,0.2,0.002],["06-19",0.084,0.26,0.001],["06-21",0.087,0.23,0.003],["06-23",0.08,0.15,0.001],["06-25",0.097,0.2,0.001],["06-27",0.108,0.39,0.004],["06-29",0.093,0.2,0.006],["07-01",0.104,0.27,0.002],["07-03",0.074,0.24,0.003],["07-05",0.087,0.41,0.009],["07-07",0.079,0.18,0.002],["07-09",0.079,0.24,0.0],["07-11",0.049,0.26,0.002],["07-13",0.09,0.3,0.003],["07-15",0.139,0.49,0.004],["07-17",0.163,0.81,0.013],["07-19",0.146,0.74,0.014],["07-21",0.168,0.95,0.021],["07-23",0.19,1.43,0.038],["07-25",0.23,1.73,0.064],["07-27",0.215,1.78,0.081],["07-29",0.172,1.81,0.08],["07-31",0.172,2.17,0.102],["08-02",0.184,2.46,0.143],["08-04",0.187,2.48,0.151],["08-06",0.176,2.63,0.161],["08-07",0.162,2.7,0.179],["08-08",0.148,2.81,0.189],["08-09",0.138,2.83,0.204],["08-10",0.143,2.83,0.208],["08-11",0.125,2.75,0.21],["08-12",0.112,2.68,0.199],["08-13",0.086,2.64,0.191],["08-14",0.062,2.54,0.185],["08-15",0.028,2.4,0.173],["08-16",0.014,2.33,0.156],["08-18",-0.005,2.11,0.136],["08-20",0.0,2.04,0.117],["08-22",0.011,1.87,0.1],["08-24",0.019,1.75,0.097],["08-26",0.057,1.83,0.089],["08-28",0.08,1.81,0.106],["08-30",0.062,1.64,0.099],["09-01",0.038,1.37,0.087],["09-03",-0.012,1.14,0.058],["09-05",-0.023,0.97,0.046],["09-07",-0.029,0.79,0.031],["09-09",0.051,1.02,0.032],["09-11",0.067,0.96,0.052],["09-13",0.078,0.82,0.038],["09-15",0.056,0.66,0.031],["09-17",0.032,0.68,0.027],["09-19",0.039,0.54,0.025],["09-21",0.024,0.31,0.012],["09-23",0.05,0.41,0.015],["09-25",0.042,0.28,null],["09-27",0.059,0.19,null],["09-29",0.043,0.08,null],["09-30",0.028,0.0,null]],"reg_peak":[["06-01",-0.532,-0.59,null],["06-05",-0.034,-0.27,null],["06-07",0.044,-0.06,null],["06-11",0.176,0.17,null],["06-13",0.169,0.42,0.006],["06-15",0.149,0.42,0.01],["06-19",0.126,0.67,0.013],["06-21",0.093,0.62,0.019],["06-25",0.067,0.6,0.008],["06-27",0.063,0.73,0.016],["06-29",0.065,0.53,0.016],["07-03",0.018,0.52,0.009],["07-06",-0.042,0.23,0.004],["07-10",0.077,0.68,0.005],["07-12",0.145,0.82,0.016],["07-16",0.182,1.09,0.014],["07-18",0.119,1.12,0.034],["07-20",0.187,1.43,0.034],["07-24",0.184,1.85,0.064],["07-26",0.226,2.07,0.084],["07-30",0.201,2.4,0.1],["08-01",0.24,2.86,0.154],["08-03",0.268,3.18,0.206],["08-07",0.269,3.7,0.276],["08-08",0.258,3.88,0.309],["08-09",0.257,4.05,0.341],["08-10",0.184,3.83,0.375],["08-13",0.095,3.71,0.338],["08-14",0.036,3.6,0.321],["08-15",-0.024,3.48,0.306],["08-16",-0.092,3.32,0.289],["08-17",-0.097,3.07,0.266],["08-21",-0.087,2.9,0.23],["08-23",-0.061,2.74,0.204],["08-27",-0.022,2.64,0.184],["08-29",-0.044,2.31,0.178],["08-31",-0.069,1.98,0.148],["09-05",-0.075,1.84,0.119],["09-07",-0.041,1.72,0.116],["09-11",-0.018,1.54,0.115],["09-13",-0.064,1.2,0.084],["09-17",-0.075,1.04,0.063],["09-19",-0.079,0.69,0.039],["09-21",-0.069,0.47,null],["09-25",-0.034,0.34,null],["09-27",-0.038,0.14,null],["09-28",-0.039,0.0,null]],"cas_all":[["06-01",-0.402,-0.41,null],["06-03",-0.199,-0.62,null],["06-05",-0.103,-0.56,null],["06-07",-0.05,-0.41,null],["06-09",0.027,-0.45,0.013],["06-11",0.038,-0.47,0.01],["06-13",0.011,-0.36,0.011],["06-15",0.044,-0.27,0.003],["06-17",0.054,-0.19,0.002],["06-19",0.07,-0.14,0.001],["06-21",0.023,-0.21,0.0],["06-23",-0.021,-0.45,0.004],["06-25",-0.022,-0.36,0.003],["06-27",0.001,-0.18,0.001],["06-29",0.011,-0.46,0.001],["07-01",-0.11,-1.23,0.012],["07-03",-0.199,-1.67,0.039],["07-05",-0.113,-1.1,0.028],["07-07",-0.043,-1.24,0.014],["07-09",-0.013,-1.74,0.037],["07-11",-0.052,-1.79,0.046],["07-13",-0.133,-1.99,0.051],["07-15",-0.044,-2.01,0.054],["07-17",0.004,-1.88,0.049],["07-19",0.004,-2.0,0.045],["07-21",0.046,-1.79,0.049],["07-23",0.052,-1.66,0.035],["07-25",0.087,-1.35,0.026],["07-27",0.103,-1.34,0.02],["07-29",0.015,-1.65,0.027],["07-31",-0.044,-1.84,0.036],["08-02",-0.075,-1.87,0.039],["08-04",-0.033,-1.8,0.044],["08-06",-0.004,-1.84,0.043],["08-07",0.046,-1.58,0.04],["08-08",0.068,-1.4,0.03],["08-09",0.098,-1.25,0.024],["08-10",0.098,-1.3,0.019],["08-11",0.07,-1.37,0.021],["08-12",0.065,-1.51,0.023],["08-13",0.053,-1.53,0.028],["08-14",0.022,-1.5,0.029],["08-15",0.006,-1.42,0.028],["08-16",-0.004,-1.34,0.025],["08-18",0.004,-1.4,0.022],["08-20",0.0,-1.59,0.031],["08-22",0.058,-1.07,0.026],["08-24",0.1,-0.68,0.006],["08-26",0.164,-0.46,0.007],["08-28",0.137,-0.5,0.004],["08-30",0.093,-0.1,0.002],["09-01",0.095,-0.1,0.0],["09-03",0.115,0.24,0.001],["09-05",0.086,0.15,0.001],["09-07",0.002,-0.03,0.001],["09-09",-0.004,0.11,0.0],["09-11",0.019,0.26,0.002],["09-13",0.048,0.43,0.002],["09-15",0.112,0.64,0.007],["09-17",0.088,0.82,0.009],["09-19",0.072,0.73,0.021],["09-21",0.057,0.87,0.026],["09-23",0.021,0.66,0.023],["09-25",-0.028,0.53,null],["09-27",-0.044,0.44,null],["09-29",-0.076,0.1,null],["09-30",-0.085,-0.0,null]],"hr_wd":[-10.3,-11.1,-8.6,5.3,-9.5,-7.6,-4.8,-20.7,-16.4,-21.3,-12.3,-8.3,-6.9,-1.1,-4.6,-5.9,-4.0,-14.3,-15.4,-15.0,-8.3,-7.2,-7.5,-16.0],"hr_wk":[-17.7,-8.0,-12.9,-0.8,-20.0,2.4,-20.9,-15.9,-2.2,-2.5,-9.2,-0.5,8.2,5.4,-1.9,-1.8,-2.0,1.4,3.6,2.2,-18.4,-22.4,-20.8,-18.6]},"kmeans":{"centroids":{"c0":[0.79,0.36,0.19,0.11,0.12,0.53,2.22,6.12,9.83,4.94,2.88,3.36,4.31,4.25,3.93,4.29,6.46,11.69,11.01,7.71,5.62,4.22,3.11,1.96],"c1":[2.15,1.7,1.34,0.66,0.19,0.2,0.42,0.97,2.38,3.88,5.87,7.15,8.49,8.62,8.39,8.42,8.17,7.26,6.36,5.32,4.03,3.24,2.76,2.01],"c2":[1.0,0.47,0.25,0.13,0.14,0.66,2.67,7.51,14.1,7.89,3.6,3.7,4.42,4.14,3.65,3.61,4.8,8.95,8.71,6.41,4.74,3.71,2.87,1.88]},"weekday":{"c0":[0,62,71,62,69,66,0],"c1":[80,9,0,1,1,4,89],"c2":[0,5,8,15,14,13,0]}},"test_daily":[["10-01",24,172.9,128.8,228.2,201.6,3,5,21.4],["10-02",24,90.6,44.1,164.6,129.1,3,14,24.2],["10-03",24,210.8,177.1,252.3,233.0,3,1,27.0],["10-04",24,206.6,166.6,249.4,232.0,3,3,27.0],["10-05",24,234.7,193.2,279.5,259.9,1,0,25.2],["10-06",24,225.9,183.8,280.9,251.2,2,0,22.7],["10-07",24,117.2,70.9,172.7,151.6,3,7,17.0],["10-08",24,130.1,81.1,209.5,164.6,3,4,15.7],["10-09",24,167.7,133.5,221.9,189.3,3,4,18.3],["10-10",24,197.2,166.3,235.7,217.4,2,0,21.1],["10-11",24,187.1,154.3,225.5,206.5,1,0,17.8],["10-12",24,191.7,157.2,237.1,212.2,1,0,17.9],["10-13",24,201.1,162.9,250.6,224.3,1,0,16.1],["10-14",24,214.8,175.6,266.4,240.8,2,0,21.4],["10-15",24,156.6,112.9,207.8,183.4,3,4,23.0],["10-16",24,188.8,156.3,228.0,208.3,2,0,19.2],["10-17",24,186.8,157.2,228.1,206.2,2,0,18.7],["10-18",24,191.4,159.1,231.0,211.3,2,0,21.4],["10-19",24,162.0,108.1,218.3,193.1,3,5,23.1],["10-20",24,225.2,185.6,278.1,250.1,1,0,19.9],["10-21",24,202.4,166.9,249.8,226.4,1,0,19.0],["10-22",24,193.2,160.8,231.4,214.0,1,0,20.0],["10-23",24,206.9,172.7,247.9,228.2,2,0,22.3],["10-24",24,211.9,178.0,252.0,233.9,2,0,24.1],["10-25",24,185.0,152.6,226.4,204.9,2,0,22.6],["10-26",24,192.7,156.5,240.3,213.8,2,0,22.4],["10-27",24,208.6,168.8,261.1,232.4,2,0,21.7],["10-28",24,115.2,79.9,158.8,137.4,3,9,19.6],["10-29",1,6.4,0.0,18.9,11.2,3,1,18.0],["10-30",11,81.7,10.7,175.5,116.7,3,6,13.0],["10-31",24,149.3,123.9,187.1,165.8,2,0,14.7],["11-01",24,139.6,98.8,185.2,164.4,3,5,15.0],["11-02",24,165.8,134.8,210.1,184.2,2,0,14.6],["11-03",24,152.6,118.9,197.9,173.5,2,0,14.1],["11-04",24,148.1,108.3,190.8,171.0,2,0,13.4],["11-05",24,143.2,117.4,180.1,160.2,2,0,13.1],["11-06",24,143.7,118.9,182.6,160.4,2,0,11.5],["11-07",24,135.4,112.5,176.0,152.4,3,2,12.1],["11-08",23,160.8,130.4,194.8,178.9,3,2,14.4],["11-09",24,166.2,134.5,211.6,186.3,1,0,14.8],["11-10",24,185.0,140.0,235.3,208.6,1,0,16.0],["11-11",24,172.6,121.1,230.9,203.4,1,0,17.3],["11-12",24,149.7,87.3,228.2,180.1,3,1,19.9],["11-13",24,102.8,70.2,151.4,123.3,3,8,14.1],["11-14",24,138.9,116.9,176.9,155.3,1,0,11.9],["11-15",24,143.8,119.5,181.8,160.4,2,0,13.2],["11-16",24,153.9,126.0,197.6,171.8,2,0,14.1],["11-17",24,149.5,110.9,190.4,170.3,2,0,13.3],["11-18",24,129.2,93.1,171.9,151.5,2,0,14.0],["11-19",24,138.5,113.3,176.8,155.9,2,0,15.6],["11-20",24,140.8,116.0,182.1,157.7,2,0,15.3],["11-21",24,125.2,97.0,166.9,143.7,2,0,14.5],["11-22",24,99.3,47.8,152.0,132.8,1,0,13.9],["11-23",24,111.3,74.7,157.3,127.9,2,0,15.1],["11-24",24,92.5,66.0,124.2,107.6,2,0,11.4],["11-25",24,89.7,63.5,121.4,105.5,2,0,10.1],["11-26",24,119.0,95.9,151.3,134.8,2,0,12.8],["11-27",24,81.0,54.8,122.3,101.3,3,9,12.0],["11-28",24,130.0,107.0,166.0,145.4,2,0,12.2],["11-29",23,135.9,109.4,171.7,151.9,1,0,11.5],["11-30",24,133.8,106.8,177.2,151.0,2,0,12.2],["12-01",24,136.3,96.3,186.2,159.1,2,0,12.2],["12-02",24,132.8,89.4,183.6,158.6,3,1,14.2],["12-03",24,176.0,143.5,224.6,198.4,2,0,18.6],["12-04",24,187.1,158.1,240.4,208.2,2,0,19.5],["12-05",24,159.3,124.6,208.9,181.8,3,2,18.0],["12-06",24,143.3,117.6,183.5,160.6,2,0,10.5],["12-07",24,135.5,101.7,186.1,157.4,3,2,13.2],["12-08",24,139.7,97.7,198.8,163.3,2,0,15.6],["12-09",24,80.2,44.1,124.7,107.2,3,11,15.8],["12-10",24,130.7,100.6,182.7,152.5,3,4,17.9],["12-11",24,139.5,114.4,187.7,157.9,3,3,14.5],["12-12",24,138.8,117.0,182.5,155.4,2,0,12.2],["12-13",24,141.5,115.9,179.9,157.9,2,0,12.1],["12-14",24,140.7,111.4,189.2,159.7,1,0,11.5],["12-15",24,141.1,102.5,188.6,163.6,2,0,13.3],["12-16",24,113.2,74.6,158.8,137.1,3,2,14.9],["12-17",24,118.9,89.2,167.7,139.7,3,3,16.1],["12-18",24,138.0,110.6,182.8,157.0,3,1,16.8],["12-19",24,138.4,113.1,181.2,156.9,1,0,13.6],["12-20",24,110.3,84.8,149.5,128.8,3,5,13.5],["12-21",24,112.9,89.5,154.7,131.0,3,4,13.4],["12-22",24,64.7,45.2,89.0,78.6,1,0,10.9],["12-23",24,45.5,23.1,68.6,66.3,1,0,10.1],["12-24",23,36.1,16.6,65.9,54.0,3,9,9.5],["12-25",23,54.7,24.2,102.8,86.8,3,1,11.9],["12-26",24,27.8,11.2,58.9,44.3,3,16,10.0],["12-27",24,86.5,65.3,147.8,116.9,3,2,10.4],["12-28",24,100.3,66.6,178.1,142.1,2,0,10.4],["12-29",24,48.0,20.5,77.5,72.3,3,4,10.4],["12-30",24,56.3,28.5,86.4,82.5,2,0,10.5],["12-31",24,69.0,37.7,121.8,97.6,2,0,8.8]],"win_sandy":[["10-27 12",1,458.9,398.5,534.1,502.8,1,0.53,0.25,24.6],["10-27 13",1,463.2,388.4,550.1,507.5,1,0.43,0.25,24.6],["10-27 14",1,457.6,385.5,551.2,501.4,1,0.46,0.25,24.6],["10-27 15",1,410.7,341.9,513.7,457.7,2,0.6,0.28,23.0],["10-27 16",1,389.7,314.4,466.8,427.0,2,0.64,0.28,23.0],["10-27 17",1,361.9,295.1,445.3,401.0,2,0.64,0.28,23.0],["10-27 18",1,321.9,259.6,414.0,355.9,2,0.64,0.28,23.0],["10-27 19",1,248.4,185.8,320.3,273.1,2,0.72,0.22,21.3],["10-27 20",1,186.0,148.4,235.3,206.7,2,0.72,0.22,21.3],["10-27 21",1,163.6,129.0,206.5,183.7,2,0.72,0.22,21.3],["10-27 22",1,137.6,104.2,182.8,156.3,2,0.72,0.25,21.3],["10-27 23",1,107.2,77.4,142.3,123.2,2,0.68,0.39,21.3],["10-28 00",1,73.0,43.3,107.0,93.7,3,0.68,0.3,21.3],["10-28 01",1,63.7,39.0,99.1,79.3,2,0.72,0.28,20.5],["10-28 02",1,53.3,31.7,82.4,68.5,2,0.68,0.3,20.5],["10-28 03",1,28.7,14.8,46.7,36.7,2,0.63,0.33,20.5],["10-28 04",1,8.4,2.1,17.9,13.4,2,0.63,0.36,20.5],["10-28 05",1,6.4,1.4,13.6,10.9,2,0.63,0.3,20.5],["10-28 06",1,13.6,5.2,23.1,19.3,2,0.59,0.33,20.5],["10-28 07",1,33.0,18.0,51.7,40.9,2,0.59,0.3,20.5],["10-28 08",1,82.9,57.0,115.0,97.8,2,0.59,0.55,20.5],["10-28 09",1,155.3,124.2,202.7,174.1,2,0.55,0.42,20.5],["10-28 10",1,240.1,190.2,304.2,265.6,2,0.51,0.42,19.7],["10-28 11",1,305.9,258.3,371.5,335.2,2,0.51,0.39,20.5],["10-28 12",1,321.6,268.7,397.8,354.1,2,0.59,0.49,19.7],["10-28 13",1,320.0,251.5,419.4,350.6,2,0.59,0.42,19.7],["10-28 14",1,300.6,230.2,383.5,337.1,2,0.59,0.45,20.5],["10-28 15",1,277.8,193.8,353.7,325.4,2,0.63,0.49,20.5],["10-28 16",1,185.6,88.5,265.4,242.5,3,0.67,0.46,19.7],["10-28 17",1,98.0,41.4,167.6,146.8,3,0.77,0.52,18.9],["10-28 18",1,59.9,27.1,106.4,87.6,3,0.94,0.49,17.2],["10-28 19",1,41.3,16.3,67.1,63.6,3,0.94,0.36,17.2],["10-28 20",1,29.9,6.9,59.0,46.5,3,0.94,0.46,17.2],["10-28 21",1,29.2,4.2,69.4,47.4,3,0.88,0.42,18.0],["10-28 22",1,20.8,2.0,48.5,35.5,3,0.88,0.36,18.0],["10-28 23",1,15.1,1.5,38.9,24.4,3,0.94,0.36,17.2],["10-29 00",1,6.4,0.0,18.9,11.2,3,0.88,0.36,18.0],["10-29 01",0],["10-29 02",0],["10-29 03",0],["10-29 04",0],["10-29 05",0],["10-29 06",0],["10-29 07",0],["10-29 08",0],["10-29 09",0],["10-29 10",0],["10-29 11",0],["10-29 12",0],["10-29 13",0],["10-29 14",0],["10-29 15",0],["10-29 16",0],["10-29 17",0],["10-29 18",0],["10-29 19",0],["10-29 20",0],["10-29 21",0],["10-29 22",0],["10-29 23",0],["10-30 00",0],["10-30 01",0],["10-30 02",0],["10-30 03",0],["10-30 04",0],["10-30 05",0],["10-30 06",0],["10-30 07",0],["10-30 08",0],["10-30 09",0],["10-30 10",0],["10-30 11",0],["10-30 12",0],["10-30 13",1,25.4,2.2,63.7,38.7,3,0.81,0.36,12.3],["10-30 14",1,21.8,1.4,57.1,38.4,3,0.81,0.36,12.3],["10-30 15",1,25.4,1.9,66.9,43.6,3,0.87,0.25,12.3],["10-30 16",1,45.9,3.5,122.1,75.0,3,0.87,0.25,12.3],["10-30 17",1,109.2,12.9,262.4,166.3,3,0.87,0.22,12.3],["10-30 18",1,130.4,18.3,310.5,199.4,3,0.87,0.13,12.3],["10-30 19",1,185.8,25.5,358.5,261.6,2,0.68,0.19,20.5],["10-30 20",1,125.9,19.9,258.2,168.1,2,0.81,0.19,12.3],["10-30 21",1,98.6,14.6,183.6,124.4,2,0.87,0.1,12.3],["10-30 22",1,79.5,11.1,145.4,100.9,1,0.81,0.13,12.3],["10-30 23",1,51.2,6.4,101.7,67.1,1,0.81,0.13,12.3],["10-31 00",1,18.9,10.7,32.4,24.2,2,0.81,0.1,12.3],["10-31 01",1,9.0,3.9,18.9,13.3,2,0.81,0.09,12.3],["10-31 02",1,3.7,0.7,8.5,6.9,2,0.81,0.13,12.3],["10-31 03",1,2.8,0.5,6.9,5.0,2,0.81,0.1,12.3],["10-31 04",1,3.5,0.5,7.9,5.7,2,0.87,0.19,12.3],["10-31 05",1,19.4,9.8,33.8,26.3,2,0.81,0.13,12.3],["10-31 06",1,90.6,73.2,121.4,104.3,1,0.81,0.16,12.3],["10-31 07",1,224.7,185.2,292.1,246.3,2,0.87,0.13,12.3],["10-31 08",1,384.5,338.2,468.6,421.3,1,0.81,0.13,13.1],["10-31 09",1,203.4,165.3,264.3,222.9,1,0.76,0.13,13.9],["10-31 10",1,113.4,89.8,157.4,128.5,1,0.71,0.28,14.8],["10-31 11",1,122.9,101.2,163.2,138.4,2,0.66,0.22,14.8],["10-31 12",1,165.4,140.2,217.8,181.3,1,0.58,0.19,16.4],["10-31 13",1,162.6,129.8,195.8,178.4,1,0.5,0.22,17.2],["10-31 14",1,142.2,118.1,176.6,158.7,2,0.5,0.22,17.2],["10-31 15",1,158.9,131.4,203.1,177.1,1,0.54,0.16,17.2],["10-31 16",1,232.3,192.1,284.6,255.6,2,0.54,0.22,17.2],["10-31 17",1,390.5,347.2,459.6,427.9,2,0.58,0.16,16.4],["10-31 18",1,359.5,308.0,421.3,394.0,2,0.58,0.16,16.4],["10-31 19",1,250.5,213.9,297.8,274.5,2,0.5,0.19,16.4],["10-31 20",1,200.6,167.5,245.1,220.8,2,0.5,0.19,16.4],["10-31 21",1,151.3,118.4,185.6,172.4,2,0.5,0.19,16.4],["10-31 22",1,109.9,86.0,141.4,123.4,1,0.57,0.13,14.8],["10-31 23",1,62.8,41.2,86.7,72.8,1,0.57,0.09,14.8],["11-01 00",1,26.6,15.3,39.9,32.7,1,0.57,0.09,14.8],["11-01 01",1,11.2,4.7,21.7,16.6,1,0.75,0.1,12.3],["11-01 02",1,5.2,1.3,11.3,9.4,1,0.66,0.13,13.1],["11-01 03",1,3.7,0.8,8.4,6.0,1,0.61,0.13,13.9],["11-01 04",1,4.9,0.9,10.5,7.4,2,0.66,0.1,13.9],["11-01 05",1,22.5,12.0,37.1,29.3,1,0.66,0.13,13.9],["11-01 06",1,100.7,81.0,128.1,114.2,1,0.61,0.16,13.9],["11-01 07",1,243.4,193.8,295.4,270.3,2,0.57,0.16,14.8],["11-01 08",1,383.9,302.8,443.0,431.4,2,0.56,0.1,14.8],["11-01 09",1,162.0,94.8,238.6,194.8,3,0.57,0.1,14.8],["11-01 10",1,76.5,32.9,139.5,112.1,3,0.62,0.19,14.8],["11-01 11",1,76.5,30.1,139.2,108.3,3,0.62,0.19,14.8]],"win_winter":[["12-25 00",1,12.6,4.9,28.7,20.3,3,0.93,0.09,9.8],["12-25 01",1,13.3,5.6,32.4,20.7,2,0.87,0.16,10.7],["12-25 02",1,10.2,3.1,23.4,16.5,2,0.87,0.16,10.7],["12-25 03",0],["12-25 04",1,1.3,0.0,5.6,3.0,2,0.87,0.09,9.8],["12-25 05",1,2.4,0.1,9.3,5.5,2,0.93,0.13,9.0],["12-25 06",1,4.9,1.4,16.4,9.2,2,0.93,0.13,9.0],["12-25 07",1,13.3,4.9,43.0,22.1,2,0.93,0.16,9.0],["12-25 08",1,35.9,14.5,101.0,59.8,2,0.87,0.0,9.8],["12-25 09",1,50.9,25.1,111.1,79.6,2,0.87,0.0,9.8],["12-25 10",1,74.9,34.3,135.5,115.5,1,0.81,0.0,11.5],["12-25 11",1,96.3,45.0,164.0,150.3,1,0.75,0.09,12.3],["12-25 12",1,111.9,56.4,193.9,166.0,1,0.76,0.09,13.1],["12-25 13",1,133.2,65.7,241.4,207.0,1,0.5,0.33,16.4],["12-25 14",1,125.7,64.4,219.1,204.9,1,0.46,0.3,15.6],["12-25 15",1,114.2,55.0,190.1,187.8,1,0.5,0.25,14.8],["12-25 16",1,102.1,44.7,166.4,163.4,2,0.5,0.25,14.8],["12-25 17",1,81.1,31.9,143.4,127.1,2,0.57,0.25,13.1],["12-25 18",1,71.4,27.5,131.3,114.5,2,0.66,0.25,13.1],["12-25 19",1,60.4,18.9,109.4,95.6,2,0.66,0.22,13.1],["12-25 20",1,49.7,20.4,94.3,78.6,2,0.66,0.28,13.1],["12-25 21",1,39.4,13.4,85.1,63.0,2,0.65,0.19,12.3],["12-25 22",1,32.5,11.8,71.3,53.2,2,0.7,0.16,12.3],["12-25 23",1,20.3,8.1,48.7,32.5,2,0.65,0.25,11.5],["12-26 00",1,10.4,3.5,21.9,15.0,2,0.65,0.25,11.5],["12-26 01",1,4.4,1.0,10.4,7.0,2,0.65,0.3,10.7],["12-26 02",1,1.9,0.0,5.5,4.7,2,0.65,0.3,10.7],["12-26 03",1,1.3,0.0,4.1,2.9,2,0.7,0.36,9.8],["12-26 04",1,1.3,0.0,4.2,2.8,1,0.69,0.36,9.0],["12-26 05",1,8.2,2.3,19.5,13.4,2,0.69,0.28,9.0],["12-26 06",1,30.9,13.8,59.2,46.2,2,0.69,0.22,9.0],["12-26 07",1,49.0,19.4,97.9,71.9,3,0.86,0.33,8.2],["12-26 08",1,62.1,26.9,116.6,94.1,3,0.86,0.33,8.2],["12-26 09",1,36.7,16.6,74.7,56.2,3,0.86,0.33,8.2],["12-26 10",1,20.0,7.1,43.5,36.3,3,0.86,0.3,8.2],["12-26 11",1,17.2,5.5,42.2,29.7,3,0.86,0.46,8.2],["12-26 12",1,22.2,7.9,51.8,37.5,3,0.87,0.33,9.0],["12-26 13",1,21.5,8.4,51.6,36.7,3,0.87,0.33,9.0],["12-26 14",1,19.8,6.9,48.2,35.6,3,0.93,0.25,9.0],["12-26 15",1,26.2,10.5,60.8,42.4,3,0.87,0.36,10.7],["12-26 16",1,35.3,12.1,73.2,54.7,3,0.87,0.36,10.7],["12-26 17",1,60.0,26.8,120.1,94.4,3,0.93,0.36,10.7],["12-26 18",1,61.0,26.2,130.2,99.1,3,0.93,0.3,11.5],["12-26 19",1,54.5,23.6,107.9,84.6,3,0.87,0.19,12.3],["12-26 20",1,44.8,20.3,88.7,69.0,3,0.93,0.25,13.1],["12-26 21",1,43.1,15.5,95.4,69.4,2,0.87,0.3,12.3],["12-26 22",1,23.7,9.8,56.3,38.3,3,0.93,0.45,9.8],["12-26 23",1,12.7,3.7,29.7,21.6,3,0.87,0.3,10.7],["12-27 00",1,6.8,2.0,17.3,11.2,3,0.87,0.3,10.7],["12-27 01",1,3.1,0.7,8.6,5.8,3,0.93,0.45,9.8],["12-27 02",1,3.1,0.3,7.9,7.0,2,0.87,0.45,9.8],["12-27 03",1,2.3,0.2,6.5,4.6,2,0.87,0.22,9.8],["12-27 04",1,1.9,0.0,5.0,3.7,2,0.87,0.33,9.8],["12-27 05",1,9.9,3.4,19.7,15.8,1,0.75,0.16,9.8],["12-27 06",1,46.3,31.2,76.8,63.4,1,0.7,0.49,9.8],["12-27 07",1,119.2,91.5,202.2,150.7,1,0.7,0.22,9.8],["12-27 08",1,242.9,203.9,383.3,300.8,1,0.65,0.36,10.7],["12-27 09",1,150.6,112.8,264.1,196.4,1,0.6,0.49,10.7],["12-27 10",1,90.6,66.2,169.9,137.0,1,0.56,0.52,11.5],["12-27 11",1,96.5,72.3,178.6,140.9,2,0.56,0.45,11.5],["12-27 12",1,128.5,94.8,236.8,175.5,1,0.49,0.46,12.3],["12-27 13",1,124.3,93.1,244.6,174.9,1,0.49,0.46,12.3],["12-27 14",1,96.0,75.7,177.3,147.9,2,0.56,0.52,10.7],["12-27 15",1,101.0,74.5,187.3,147.1,2,0.56,0.45,10.7],["12-27 16",1,143.0,111.0,232.1,196.0,2,0.52,0.28,10.7],["12-27 17",1,191.6,157.2,296.7,234.8,2,0.52,0.28,10.7],["12-27 18",1,157.3,124.1,236.3,194.7,2,0.6,0.25,9.8],["12-27 19",1,109.1,86.0,174.9,141.4,1,0.6,0.28,9.8],["12-27 20",1,96.0,69.7,156.9,130.5,1,0.6,0.16,9.8],["12-27 21",1,67.7,42.7,107.9,98.8,2,0.6,0.25,9.8],["12-27 22",1,54.1,37.3,94.1,77.3,2,0.6,0.28,9.8],["12-27 23",1,33.7,17.3,62.7,48.3,2,0.6,0.25,9.8]],"win_normal":[["10-08 00",1,52.6,28.4,87.7,68.3,1,0.76,0.28,15.6],["10-08 01",1,34.2,16.4,64.2,47.6,1,0.87,0.16,13.9],["10-08 02",1,22.1,10.5,39.1,30.2,1,0.81,0.19,13.9],["10-08 03",1,13.0,5.1,29.1,19.0,1,0.81,0.1,13.9],["10-08 04",1,5.7,1.0,16.7,10.0,1,0.87,0.13,13.1],["10-08 05",1,9.5,2.9,26.6,16.7,1,0.76,0.22,13.9],["10-08 06",1,18.9,6.9,56.0,29.7,1,0.76,0.1,13.9],["10-08 07",1,48.8,25.6,142.1,66.0,2,0.76,0.16,13.9],["10-08 08",1,111.9,65.3,271.2,144.5,2,0.71,0.22,14.8],["10-08 09",1,153.8,106.7,255.3,190.3,2,0.66,0.16,15.6],["10-08 10",1,206.0,141.4,301.6,251.1,2,0.68,0.13,15.6],["10-08 11",1,258.6,201.0,341.8,296.1,2,0.62,0.09,16.4],["10-08 12",1,304.7,224.9,419.7,352.3,2,0.63,0.16,17.2],["10-08 13",1,292.8,201.6,415.1,363.1,2,0.62,0.19,17.2],["10-08 14",1,263.5,164.5,359.2,329.0,2,0.58,0.1,17.2],["10-08 15",1,228.9,136.8,341.2,291.5,3,0.58,0.19,17.2],["10-08 16",1,215.3,117.7,351.5,298.8,3,0.58,0.19,17.2],["10-08 17",1,206.9,110.4,332.9,274.7,2,0.66,0.25,17.2],["10-08 18",1,193.2,110.2,307.8,248.6,2,0.66,0.28,17.2],["10-08 19",1,171.0,102.0,253.0,213.0,2,0.71,0.25,16.4],["10-08 20",1,121.3,64.5,208.0,153.9,3,0.71,0.22,16.4],["10-08 21",1,91.1,51.8,193.0,117.9,2,0.76,0.22,16.4],["10-08 22",1,61.2,31.1,130.1,88.9,3,0.76,0.25,16.4],["10-08 23",1,37.1,19.2,84.0,50.0,2,0.71,0.22,16.4],["10-09 00",1,17.8,8.1,32.4,25.0,2,0.82,0.22,15.6],["10-09 01",1,6.2,2.0,15.4,9.6,3,0.87,0.22,14.8],["10-09 02",1,2.3,0.1,7.6,5.3,3,0.87,0.25,14.8],["10-09 03",1,1.9,0.1,6.7,4.0,3,0.87,0.28,14.8],["10-09 04",1,3.3,0.5,10.3,5.8,3,0.87,0.16,14.8],["10-09 05",1,18.7,7.2,38.6,27.0,2,0.82,0.19,15.6],["10-09 06",1,87.0,48.3,154.8,110.4,2,0.82,0.25,15.6],["10-09 07",1,232.2,156.1,347.5,266.6,1,0.83,0.25,15.6],["10-09 08",1,379.0,277.3,485.0,431.2,2,0.8,0.19,17.2],["10-09 09",1,195.1,157.5,258.4,219.0,2,0.77,0.22,17.2],["10-09 10",1,124.7,100.5,174.9,142.4,2,0.75,0.22,18.0],["10-09 11",1,145.4,118.0,201.4,163.0,2,0.69,0.19,19.7],["10-09 12",1,181.8,145.1,244.7,201.0,2,0.69,0.19,19.7],["10-09 13",1,184.3,156.5,248.5,202.0,2,0.67,0.13,20.5],["10-09 14",1,173.7,140.7,234.7,195.2,2,0.64,0.19,22.1],["10-09 15",1,190.2,162.7,252.4,209.4,2,0.63,0.16,21.3],["10-09 16",1,280.9,244.8,356.1,316.1,2,0.72,0.16,20.5],["10-09 17",1,480.2,409.8,583.6,534.3,2,0.68,0.16,21.3],["10-09 18",1,441.1,359.5,553.9,489.7,2,0.72,0.22,20.5],["10-09 19",1,303.0,253.7,363.9,332.2,2,0.72,0.16,20.5],["10-09 20",1,235.0,191.7,287.0,265.0,2,0.72,0.16,20.5],["10-09 21",1,171.2,135.7,227.8,191.2,2,0.77,0.13,19.7],["10-09 22",1,109.5,84.8,150.9,125.8,2,0.77,0.09,19.7],["10-09 23",1,61.2,42.0,90.3,71.9,2,0.77,0.09,19.7],["10-10 00",1,27.5,18.0,44.7,34.0,2,0.88,0.09,18.9],["10-10 01",1,12.2,6.0,22.8,17.1,2,0.88,0.0,18.9],["10-10 02",1,5.1,1.1,10.9,8.7,2,0.88,0.0,18.9],["10-10 03",1,3.3,0.7,7.6,5.4,2,0.88,0.0,18.9],["10-10 04",1,4.8,1.0,10.2,7.2,2,0.88,0.1,18.9],["10-10 05",1,25.5,14.9,42.6,33.1,2,0.88,0.09,18.9],["10-10 06",1,112.4,90.7,148.0,126.9,2,0.88,0.09,18.9],["10-10 07",1,298.4,258.4,373.2,327.0,1,0.82,0.1,18.9],["10-10 08",1,466.6,418.0,543.3,511.3,1,0.77,0.16,20.5],["10-10 09",1,224.9,182.4,264.9,246.5,1,0.6,0.28,22.1],["10-10 10",1,148.7,116.4,187.0,163.0,1,0.52,0.3,23.0],["10-10 11",1,172.5,143.7,212.1,189.1,1,0.52,0.19,22.1],["10-10 12",1,211.3,181.1,258.9,231.6,1,0.56,0.22,22.1],["10-10 13",1,212.4,172.4,247.3,232.8,1,0.49,0.0,23.0],["10-10 14",1,201.7,166.7,241.2,221.1,1,0.4,0.16,24.6],["10-10 15",1,215.3,181.8,259.9,236.1,1,0.4,0.16,24.6],["10-10 16",1,327.6,282.0,379.3,359.0,1,0.4,0.22,24.6],["10-10 17",1,556.8,485.6,626.7,610.0,1,0.43,0.22,23.8],["10-10 18",1,511.1,442.0,573.6,560.0,2,0.49,0.16,23.0],["10-10 19",1,320.5,274.2,372.2,351.2,2,0.46,0.58,23.0],["10-10 20",1,264.8,229.0,321.7,290.2,1,0.48,0.49,21.3],["10-10 21",1,193.9,157.5,234.6,215.9,1,0.51,0.36,20.5],["10-10 22",1,134.2,107.9,166.6,147.7,1,0.55,0.3,18.9],["10-10 23",1,80.7,59.2,107.9,92.8,1,0.58,0.19,18.0]]};
+
+// ==================== STATE & THEME HELPERS ====================
+const STATE = {
+  tab: 'overview',
+  auditCat: 'all',
+  q1Hourly: 'cnt',
+  q2Gd: 'lr',
+  q3Fold: 'mean',
+  q4Cp: 'roll',
+  q4Strat: 'sep',
+  q4Km: 'all',
+  q5Val: '3m',
+  q5Win: 'sandy',
+  nvRatio: 3.0
+};
+
+function cssVar(name, fallback) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v || fallback;
+}
+
+function colors() {
+  return {
+    fg: cssVar('--foreground', '#e5e7eb'),
+    muted: cssVar('--muted-foreground', '#9ca3af'),
+    border: cssVar('--border', '#374151'),
+    cardBorder: cssVar('--card-border', '#2d3748'),
+    card: cssVar('--card', '#1f2937'),
+    content: cssVar('--content', '#111827'),
+    primary: cssVar('--primary', '#3b82f6'),
+    success: cssVar('--success', '#10b981'),
+    warning: cssVar('--warning', '#f59e0b'),
+    error: cssVar('--error', '#ef4444'),
+    c1: cssVar('--chart-1', '#3b82f6'),
+    c2: cssVar('--chart-2', '#10b981'),
+    c3: cssVar('--chart-3', '#f59e0b'),
+    c4: cssVar('--chart-4', '#ef4444'),
+    c5: cssVar('--chart-5', '#8b5cf6'),
+    c6: cssVar('--chart-6', '#06b6d4')
+  };
+}
+
+// Tooltip helpers
+const tipEl = document.getElementById('tooltip');
+function showTip(evt, html) {
+  tipEl.innerHTML = html;
+  tipEl.classList.add('show');
+  const pad = 14;
+  let x = evt.clientX + pad;
+  let y = evt.clientY + pad;
+  const r = tipEl.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = evt.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = evt.clientY - r.height - pad;
+  tipEl.style.left = Math.max(8, x) + 'px';
+  tipEl.style.top = Math.max(8, y) + 'px';
+}
+function hideTip() { tipEl.classList.remove('show'); }
+
+function svgEl(tag, attrs = {}, text = null) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== null) el.textContent = text;
+  return el;
+}
+
+function makeSvg(container, w, h) {
+  container.innerHTML = '';
+  const svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, class: 'w-full h-auto block', style: `min-width: ${Math.min(w, 320)}px` });
+  container.appendChild(svg);
+  return svg;
+}
+
+// ==================== STATIC STRUCTURED TABLES ====================
+const AUDIT_ISSUES = [
+  {
+    id: 1, cat: 'critical', badge: '严重泄露', title: 'station_load 目标泄露与测试坍塌',
+    evidence: '训练集 corr(station_load, cnt) = 0.9958（范围 -14.3 ~ 746.4）；测试集 2,168 行全列恒为 -1.0。',
+    action: '全部预测模型严格剔除该列（仅 Q3.3 做反面实证）。',
+    reason: '属事后实时站点负载，预测期绝不可得；引入会令时序验证虚高至 0.2091，模拟测试置 -1.0 后崩溃至 2.9343！'
+  },
+  {
+    id: 2, cat: 'critical', badge: '单位错误', title: '气温 temp 未归一化异常（×41）',
+    evidence: '原始表 temp > 1 共 145 行、去重后为 2011-05-27 ~ 06-01 连续 144h（21.32 ~ 36.90），拉高原始均温至 0.7823。',
+    action: '对 temp > 1.0 统一除以 41.0 还原至 [0, 1]（清洗后均温 0.5127）。',
+    reason: '系运维导出漏除 41 的单位错误；不修复将严重扭曲线性斜率、Z-score 标准化与树切分。'
+  },
+  {
+    id: 3, cat: 'critical', badge: '主键重复', title: '完全重复行与时间戳乱序',
+    evidence: 'duplicated() 检出训练集 122 条完全重复记录（与 (dteday, hr) 重复一致），且行序随机打乱；测试集 0 重复。',
+    action: 'drop_duplicates() 去重至 15,211 行，按 (dt, hr) 严格升序排列。',
+    reason: '消除样本权重倾斜与随机切分时的跨集泄露，保证时序切分与滞后特征构建正确。'
+  },
+  {
+    id: 4, cat: 'sensor', badge: '物理异常', title: '阴雨日湿度归零异常（hum = 0）',
+    evidence: '2011-03-10 共 22 小时 hum = 0.0（其中 20 条 weathersit=3、2 条 weathersit=2 在 17/22h），邻时湿度 0.93–1.00。',
+    action: '置空后按时间顺序用相邻正常时刻线性插值修复至 0.93–1.00。',
+    reason: '阴雨日湿度 0% 违背物理常识，邻时连续高湿下线性插值最合理（注：使强风暴计数由 91 增至 93 条）。'
+  },
+  {
+    id: 5, cat: 'sensor', badge: '传感器冻结', title: '体感温度冻结 & 测试疑似恒值排查',
+    evidence: '① 训练 2012-08-17 全天 24h atemp=0.2424，temp∈[0.62,0.86]（最大差 0.6176）；② 测试 2012-12-29 24h atemp=0.2424 但最大温差仅 0.0576。',
+    action: '① |temp-atemp|>0.25 用 ≤2012-02-29 正常训练集拟合回归（slope=0.8904, b=0.0333）修复；② 测试 12-29 保守保留。',
+    reason: '限定 ≤02-29 拟合保障零验证窗泄露；测试 12-29 温差极小、证据不足，避免过度篡改测试输入。'
+  },
+  {
+    id: 6, cat: 'struct', badge: '编码特性', title: '风速零值密集出现（12.3% / 14.4%）',
+    evidence: '训练集 windspeed == 0 占 1,868 行（12.3%），测试集 312 行（14.4%），推测源于低风速起动阈值截断。',
+    action: '保留原值并增设 windspeed_is_zero 二元指示特征。',
+    reason: '训练与测试占比高度一致，保留原编码并加指示变量可避免人为插补引入分布失配。'
+  },
+  {
+    id: 7, cat: 'struct', badge: '稀缺与缺测', title: '极端天气稀缺与非完整日缺测',
+    evidence: 'weathersit=4 仅 3 条（测试 0 条）；训练 70 天、测试 6 天不足 24h，其中测试 10-29 仅存 1h、10-30 仅存 11h（飓风桑迪）。',
+    action: '在连续小时网格构建滞后气象；Q3.3 做去缺测消融；Q5 引入非对称 OOD 扩张。',
+    reason: '滞后特征必须对齐真实时间网格，且需明确区分课程离线表与真实部署边界。'
+  }
+];
+
+const JOURNEY_STEPS = [
+  { label: 'Q2 数值 OLS\n(cnt)', short: '数值OLS(cnt)', val: 1.3103, tag: 'Q2', colorKey: 'c4' },
+  { label: 'Q2 数值 OLS\n(log1p)', short: '数值OLS(log)', val: 1.0004, tag: 'Q2', colorKey: 'c3' },
+  { label: 'Q2 One-Hot\nRidge 嵌套', short: 'One-Hot Ridge', val: 0.6021, tag: 'Q2', colorKey: 'c3' },
+  { label: 'Q3 单决策树\n(depth=10)', short: '单棵决策树', val: 0.4531, tag: 'Q3', colorKey: 'c5' },
+  { label: 'Q3 随机森林\n(150棵)', short: '随机森林', val: 0.4022, tag: 'Q3', colorKey: 'c5' },
+  { label: 'Q3 LightGBM\n(90维增强)', short: 'LGBM 90维', val: 0.3527, tag: 'Q3', colorKey: 'c1' },
+  { label: 'Q4 7模型超集\n(3折前滚)', short: '7模型超集(Q3)', val: 0.3336, tag: 'Q4', colorKey: 'c1' },
+  { label: 'Q4 7模型+漂移\n(2012-09)', short: '7模型+漂移(9月)', val: 0.2532, tag: 'Q4', colorKey: 'c2' }
+];
+
+const ENSEMBLE_MODELS = [
+  { name: 'D_LGBM_Hub_Cat', w: 0.20, grp: '直接 cnt · Huber + 类别直方', c: 'c1' },
+  { name: 'C_Decomp_Hub_Cat', w: 0.18, grp: '分解 cas+reg · Huber (+0.015校准)', c: 'c2' },
+  { name: 'D_LGBM_ET_Num', w: 0.16, grp: '直接 cnt · ExtraTrees 数值分裂', c: 'c1' },
+  { name: 'C_Decomp_ET_Num', w: 0.14, grp: '分解 cas+reg · ExtraTrees (+0.015)', c: 'c2' },
+  { name: 'D_LGBM_L2_Cat', w: 0.12, grp: '直接 cnt · L2 + 类别直方', c: 'c1' },
+  { name: 'D_HGBR_Cat', w: 0.12, grp: '直接 cnt · sklearn HGBR 异构族', c: 'c5' },
+  { name: 'D_ExtraTreesBag', w: 0.08, grp: '直接 cnt · Bagging 极端随机树', c: 'c3' }
+];
+
+const Q3_DEPTHS = [
+  { d: '3', tr: 0.7065, va: 0.7505 },
+  { d: '5', tr: 0.5905, va: 0.6290 },
+  { d: '8', tr: 0.4497, va: 0.4926 },
+  { d: '10', tr: 0.3805, va: 0.4531 },
+  { d: '12', tr: 0.3279, va: 0.4604 },
+  { d: '16', tr: 0.2752, va: 0.4718 },
+  { d: '20', tr: 0.2641, va: 0.4769 },
+  { d: 'None', tr: 0.2625, va: 0.4790 }
+];
+
+const Q3_MODELS = [
+  { name: 'Ridge One-Hot (53维)', mean: 0.6411, f1: 0.6644, f2: 0.6495, f3: 0.6094, note: '高偏差（缺 hr×wd 交互）', grp: 'lin' },
+  { name: '单决策树 (depth=10*)', mean: 0.4531, f1: 0.5530, f2: 0.4235, f3: 0.3829, note: '轴平行阶跃、方差较高', grp: 'tree' },
+  { name: 'Ridge + 交互 + temp²', mean: 0.4307, f1: 0.4804, f2: 0.4491, f3: 0.3628, note: '偏差大降，缺高阶气象交互', grp: 'lin' },
+  { name: '随机森林 (150棵)', mean: 0.4022, f1: 0.5255, f2: 0.3675, f3: 0.3136, note: 'Bagging 显著降方差', grp: 'ens' },
+  { name: 'HGBR (12维基础)', mean: 0.3656, f1: 0.4552, f2: 0.3359, f3: 0.3057, note: 'Boosting 串行降偏差', grp: 'gbdt' },
+  { name: 'LightGBM (12维基础)', mean: 0.3577, f1: 0.4346, f2: 0.3304, f3: 0.3082, note: '基础特征单模型最优', grp: 'gbdt' },
+  { name: 'LightGBM (90维增强)', mean: 0.3527, f1: 0.4302, f2: 0.3216, f3: 0.3063, note: '日照/邻日历/连续气象降偏差', grp: 'gbdt' },
+  { name: 'Stage-1 + LGBM-ET', mean: 0.3352, f1: 0.3953, f2: 0.3196, f3: 0.2908, note: '加性基模型缓解跨年截断偏差', grp: 'hyb' },
+  { name: 'Stage-1 + 7模型超集', mean: 0.3336, f1: 0.3944, f2: 0.3190, f3: 0.2874, note: '多族异构 + 分解分支最优', grp: 'hyb' }
+];
+
+const Q4_STRATS = [
+  { name: '1. 基线 LGBM (38维, 漂移关)', sep: 0.30062, mid: 0.25912, q3: 0.35927, hi: false },
+  { name: '2. 指数时间衰减 (180d)', sep: 0.30305, mid: 0.25923, q3: 0.37575, hi: false },
+  { name: '3. 基线 + 漂移指示特征 [受控]', sep: 0.29393, mid: 0.25671, q3: 0.35927, hi: false },
+  { name: '4a. 变点前基模型 (≤08-10 无偏移)', sep: 0.28613, mid: 0.25919, q3: null, hi: false },
+  { name: '4b. 变点前基模型 + 分组残差偏移', sep: 0.28568, mid: 0.26377, q3: 0.35927, hi: false },
+  { name: '5. 目标分解 cas+reg (原始相加)', sep: 0.30662, mid: 0.25153, q3: 0.35271, hi: false },
+  { name: '6. 目标分解 + 尾部15%偏置校准', sep: 0.29616, mid: 0.25163, q3: 0.33553, hi: false },
+  { name: '7a. Stage-1+HuberCat (漂移关)', sep: 0.25584, mid: 0.23107, q3: 0.33784, hi: false },
+  { name: '7b. Stage-1+HuberCat (漂移开)', sep: 0.25385, mid: 0.22473, q3: 0.33784, hi: false },
+  { name: '8a. 7模型超集集成 (漂移关)', sep: 0.25590, mid: 0.22709, q3: 0.33358, hi: false },
+  { name: '8b. 主方案·7模型超集 (漂移开)', sep: 0.25322, mid: 0.22209, q3: 0.33358, hi: true }
+];
+
+// ==================== RENDERERS ====================
+
+function renderOverview() {
+  const C = colors();
+  // 1. Journey bar chart
+  const el = document.getElementById('chart-overview-journey');
+  const W = 680, H = 265, pad = { l: 44, r: 16, t: 22, b: 56 };
+  const svg = makeSvg(el, W, H);
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  const maxY = 1.45;
+  const yOf = v => pad.t + ph * (1 - v / maxY);
+
+  [0, 0.3, 0.6, 0.9, 1.2].forEach(yv => {
+    const y = yOf(yv);
+    svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+    svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(1)));
+  });
+
+  const stepW = pw / JOURNEY_STEPS.length;
+  const bw = Math.min(44, stepW * 0.56);
+  const pts = [];
+  JOURNEY_STEPS.forEach((s, i) => {
+    const cx = pad.l + stepW * (i + 0.5);
+    const y = yOf(s.val);
+    pts.push(`${cx},${y}`);
+    const col = C[s.colorKey];
+    const rect = svgEl('rect', {
+      x: cx - bw / 2, y, width: bw, height: Math.max(2, yOf(0) - y),
+      rx: 5, fill: col, opacity: i >= 6 ? 0.95 : 0.72, class: 'cursor-pointer'
+    });
+    rect.addEventListener('pointermove', e => showTip(e, `<strong>${s.short}</strong><br/>阶段：${s.tag}<br/>RMSLE：<span class="num">${s.val.toFixed(4)}</span>`));
+    rect.addEventListener('pointerleave', hideTip);
+    svg.appendChild(rect);
+    svg.appendChild(svgEl('text', { x: cx, y: y - 6, 'text-anchor': 'middle', fill: C.fg, 'font-size': 12, 'font-weight': i >= 6 ? '700' : '500' }, s.val.toFixed(2)));
+    const lines = s.label.split('\n');
+    lines.forEach((ln, li) => {
+      svg.appendChild(svgEl('text', { x: cx, y: H - pad.b + 16 + li * 15, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, ln));
+    });
+  });
+  svg.appendChild(svgEl('polyline', { points: pts.join(' '), fill: 'none', stroke: C.fg, 'stroke-width': 1.5, 'stroke-dasharray': '4,3', opacity: 0.45, 'pointer-events': 'none' }));
+
+  // 2. Ensemble composition bars
+  const eb = document.getElementById('ensemble-bars');
+  eb.innerHTML = ENSEMBLE_MODELS.map(m => `
+    <div class="text-xs">
+      <div class="flex justify-between mb-0.5">
+        <span class="font-medium num">${m.name}</span>
+        <span class="text-[var(--muted-foreground)]">${m.grp} · <strong class="text-[var(--foreground)] num">${Math.round(m.w * 100)}%</strong></span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-[var(--content)] overflow-hidden">
+        <div class="h-full rounded-full" style="width:${m.w * 100 * 3.8}%; background: var(--chart-${m.c.slice(1)})"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderAuditCards() {
+  const grid = document.getElementById('audit-grid');
+  const items = STATE.auditCat === 'all' ? AUDIT_ISSUES : AUDIT_ISSUES.filter(x => x.cat === STATE.auditCat);
+  const badgeColor = { critical: 'var(--error)', sensor: 'var(--warning)', struct: 'var(--chart-1)' };
+  grid.innerHTML = items.map(it => `
+    <div class="audit-card subcard p-3.5 text-xs space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-bold text-sm">${it.id}. ${it.title}</span>
+        <span class="px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] shrink-0 font-medium" style="color:${badgeColor[it.cat]}">${it.badge}</span>
+      </div>
+      <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">发现证据：</strong>${it.evidence}</div>
+      <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">清洗策略：</strong>${it.action}</div>
+      <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">处理理由：</strong>${it.reason}</div>
+    </div>
+  `).join('');
+}
+
+function renderQ1Charts() {
+  const C = colors();
+  // 1A. Hourly x Workingday
+  {
+    const el = document.getElementById('chart-q1-hourly');
+    const mode = STATE.q1Hourly;
+    const s1 = DATA.hourly['1'][mode], s0 = DATA.hourly['0'][mode];
+    const W = 540, H = 260, pad = { l: 46, r: 16, t: 24, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = Math.ceil(Math.max(...s1, ...s0) * 1.12 / 50) * 50;
+    const xOf = i => pad.l + (i / 23) * pw;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    for (let k = 0; k <= 4; k++) {
+      const yv = (maxY / 4) * k, y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': k ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, Math.round(yv)));
+    }
+    [0, 4, 8, 12, 16, 20, 23].forEach(h => {
+      svg.appendChild(svgEl('text', { x: xOf(h), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${h}h`));
+    });
+
+    const drawLine = (arr, col) => {
+      const d = arr.map((v, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.5 }));
+      arr.forEach((v, i) => svg.appendChild(svgEl('circle', { cx: xOf(i), cy: yOf(v), r: 3, fill: col })));
+    };
+    drawLine(s1, C.c1);
+    drawLine(s0, C.c3);
+
+    // Legend
+    svg.appendChild(svgEl('rect', { x: pad.l + 6, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 20, y: 13, fill: C.fg, 'font-size': 12 }, '工作日 (workingday=1)'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 175, y: 4, width: 10, height: 10, rx: 2, fill: C.c3 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 189, y: 13, fill: C.fg, 'font-size': 12 }, '非工作日 (workingday=0)'));
+
+    // Hover columns
+    const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+    svg.appendChild(hl);
+    for (let h = 0; h < 24; h++) {
+      const colW = pw / 23;
+      const hit = svgEl('rect', { x: xOf(h) - colW / 2, y: pad.t, width: colW, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => {
+        hl.setAttribute('x1', xOf(h)); hl.setAttribute('x2', xOf(h)); hl.setAttribute('visibility', 'visible');
+        showTip(e, `<strong>${String(h).padStart(2, '0')}:00</strong><br/>工作日：<span class="num">${s1[h].toFixed(1)}</span> 辆/h<br/>非工作日：<span class="num">${s0[h].toFixed(1)}</span> 辆/h`);
+      });
+      hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+      svg.appendChild(hit);
+    }
+  }
+
+  // 1B. Temp bins inverted-U
+  {
+    const el = document.getElementById('chart-q1-temp');
+    const arr = DATA.temp;
+    const W = 540, H = 260, pad = { l: 46, r: 16, t: 24, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = 280, maxN = 1800;
+    const xOf = i => pad.l + (i + 0.5) * (pw / arr.length);
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    [0, 70, 140, 210, 280].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+    });
+    // Plateau shading 31..35C (indices 15..16)
+    const sx1 = xOf(14.5), sx2 = xOf(16.8);
+    svg.appendChild(svgEl('rect', { x: sx1, y: pad.t, width: sx2 - sx1, height: ph, fill: C.c3, opacity: 0.14 }));
+
+    const bw = (pw / arr.length) * 0.62;
+    arr.forEach((r, i) => {
+      const bh = (r[4] / maxN) * (ph * 0.42);
+      svg.appendChild(svgEl('rect', { x: xOf(i) - bw / 2, y: pad.t + ph - bh, width: bw, height: bh, rx: 2, fill: C.muted, opacity: 0.24 }));
+      if (i % 3 === 0 || i === arr.length - 1) {
+        svg.appendChild(svgEl('text', { x: xOf(i), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${Math.round(r[0])}°`));
+      }
+    });
+
+    const mkLine = (idx, col, dash = '') => {
+      const d = arr.map((r, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[idx]).toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: col, 'stroke-width': idx === 1 ? 2.6 : 1.8, 'stroke-dasharray': dash }));
+    };
+    mkLine(1, C.c1);
+    mkLine(3, C.c2, '5,3');
+    mkLine(2, C.c3, '3,3');
+
+    svg.appendChild(svgEl('rect', { x: pad.l + 6, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 20, y: 13, fill: C.fg, 'font-size': 12 }, '总需求 cnt'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 105, y: 4, width: 10, height: 10, rx: 2, fill: C.c2 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 119, y: 13, fill: C.fg, 'font-size': 12 }, '会员'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 165, y: 4, width: 10, height: 10, rx: 2, fill: C.c3 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 179, y: 13, fill: C.fg, 'font-size': 12 }, '非会员'));
+
+    arr.forEach((r, i) => {
+      const hit = svgEl('rect', { x: xOf(i) - pw / arr.length / 2, y: pad.t, width: pw / arr.length, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => showTip(e, `<strong>气温 ≈ ${r[0]}°C</strong>（样本 ${r[4]}h）<br/>总需求：<span class="num">${r[1]}</span> 辆/h<br/>会员：<span class="num">${r[3]}</span> · 非会员：<span class="num">${r[2]}</span>`));
+      hit.addEventListener('pointerleave', hideTip);
+      svg.appendChild(hit);
+    });
+  }
+
+  // 1C. 2011-2012 Weekly Trend
+  {
+    const el = document.getElementById('chart-q1-trend');
+    const arr = DATA.trend;
+    const W = 1040, H = 250, pad = { l: 54, r: 18, t: 24, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = 5800;
+    const xOf = i => pad.l + (i / (arr.length - 1)) * pw;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    // Highlight 2011 ramp-up & 2012-08~09 drop zone
+    svg.appendChild(svgEl('rect', { x: xOf(0), y: pad.t, width: xOf(21) - xOf(0), height: ph, fill: C.c1, opacity: 0.08 }));
+    svg.appendChild(svgEl('text', { x: (xOf(0) + xOf(21)) / 2, y: pad.t + 16, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, '2011 上线爬坡期'));
+    svg.appendChild(svgEl('rect', { x: xOf(84), y: pad.t, width: xOf(arr.length - 1) - xOf(84), height: ph, fill: C.error, opacity: 0.12 }));
+    svg.appendChild(svgEl('text', { x: xOf(88), y: pad.t + 16, 'text-anchor': 'middle', fill: C.error, 'font-size': 12 }, '08-11 会员回落'));
+
+    [0, 1500, 3000, 4500, 5800].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+    });
+    for (let i = 0; i < arr.length; i += 13) {
+      svg.appendChild(svgEl('text', { x: xOf(i), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, '20' + arr[i][0].slice(0, 5)));
+    }
+
+    const mk = (idx, col, w = 2.2) => {
+      const d = arr.map((r, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[idx]).toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: col, 'stroke-width': w }));
+    };
+    mk(3, C.muted, 1.5);
+    mk(2, C.c1, 2.5);
+    mk(1, C.c3, 2.3);
+
+    svg.appendChild(svgEl('rect', { x: pad.l + 8, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 22, y: 13, fill: C.fg, 'font-size': 12 }, '会员 registered (14日均)'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 195, y: 4, width: 10, height: 10, rx: 2, fill: C.c3 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 209, y: 13, fill: C.fg, 'font-size': 12 }, '非会员 casual (14日均)'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 375, y: 4, width: 10, height: 10, rx: 2, fill: C.muted }));
+    svg.appendChild(svgEl('text', { x: pad.l + 389, y: 13, fill: C.fg, 'font-size': 12 }, '日总需求 cnt'));
+
+    const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+    svg.appendChild(hl);
+    const colW = pw / (arr.length - 1);
+    arr.forEach((r, i) => {
+      const hit = svgEl('rect', { x: xOf(i) - colW / 2, y: pad.t, width: colW, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => {
+        hl.setAttribute('x1', xOf(i)); hl.setAttribute('x2', xOf(i)); hl.setAttribute('visibility', 'visible');
+        showTip(e, `<strong>20${r[0]}</strong>（14日均日总）<br/>总需求：<span class="num">${r[3]}</span> 辆/日<br/>会员：<span class="num">${r[2]}</span> · 非会员：<span class="num">${r[1]}</span>`);
+      });
+      hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+      svg.appendChild(hit);
+    });
+  }
+}
+
+function renderQ2Charts() {
+  const C = colors();
+  // 2A. 2x2 Matrix grouped bars
+  {
+    const el = document.getElementById('chart-q2-matrix');
+    const W = 580, H = 220, pad = { l: 44, r: 16, t: 24, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = 1.45;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    [0, 0.35, 0.7, 1.05, 1.4].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(2)));
+    });
+
+    const groups = [
+      { name: '直接数值 (12维)', vals: [1.3103, 1.0004, 1.0006, 0.9948] },
+      { name: 'One-Hot 编码 (53维)', vals: [1.0555, 0.6098, 0.6094, 0.6021] }
+    ];
+    const series = [
+      { name: 'OLS (cnt)', col: C.c4 },
+      { name: 'OLS (log1p)', col: C.c3 },
+      { name: 'Ridge α=10', col: C.c1 },
+      { name: 'Ridge 嵌套 α=1000', col: C.c2 }
+    ];
+    series.forEach((s, si) => {
+      const lx = pad.l + si * 130;
+      svg.appendChild(svgEl('rect', { x: lx, y: 4, width: 10, height: 10, rx: 2, fill: s.col }));
+      svg.appendChild(svgEl('text', { x: lx + 14, y: 13, fill: C.fg, 'font-size': 12 }, s.name));
+    });
+
+    groups.forEach((g, gi) => {
+      const gx = pad.l + gi * (pw / 2) + 28;
+      const bw = 42, gap = 10;
+      g.vals.forEach((v, si) => {
+        const x = gx + si * (bw + gap);
+        const y = yOf(v);
+        const r = svgEl('rect', { x, y, width: bw, height: yOf(0) - y, rx: 4, fill: series[si].col, opacity: 0.85, class: 'cursor-pointer' });
+        r.addEventListener('pointermove', e => showTip(e, `<strong>${g.name}</strong><br/>${series[si].name}<br/>验证 RMSLE：<span class="num">${v.toFixed(4)}</span>`));
+        r.addEventListener('pointerleave', hideTip);
+        svg.appendChild(r);
+        svg.appendChild(svgEl('text', { x: x + bw / 2, y: y - 5, 'text-anchor': 'middle', fill: C.fg, 'font-size': 12 }, v.toFixed(2)));
+      });
+      svg.appendChild(svgEl('text', { x: gx + 100, y: H - 10, 'text-anchor': 'middle', fill: C.fg, 'font-size': 12, 'font-weight': '600' }, g.name));
+    });
+  }
+
+  // 2B. GD Convergence
+  {
+    const el = document.getElementById('chart-q2-gd');
+    const callout = document.getElementById('q2-gd-callout');
+    const mode = STATE.q2Gd;
+    const W = 980, H = 260, pad = { l: 50, r: 22, t: 28, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+    const epochs = Array.from({ length: 35 }, (_, i) => i + 1).concat([60]);
+    const xOf = idx => pad.l + (idx / (epochs.length - 1)) * pw;
+
+    let series, maxY, minY, cfVal;
+    if (mode === 'lr') {
+      minY = 0.15; maxY = 1.5; cfVal = 0.19515;
+      series = [
+        { name: 'std_lr = 0.005 (收敛慢)', data: DATA.gd.oh_lr005, col: C.c1 },
+        { name: 'std_lr = 0.02 (平滑收敛)', data: DATA.gd.oh_lr02, col: C.c3 },
+        { name: 'std_lr = 0.08 (快速贴近最优)', data: DATA.gd.oh_lr08, col: C.c2 }
+      ];
+      callout.innerHTML = `<strong style="color:var(--error)">发散曲线说明（超出纵轴）：</strong><span class="num">std_lr = 0.25</span> 第 1 轮损失即飙至 <strong class="num">3.474</strong>，第 2 轮 <span class="num">3,652.8</span>，并于第 5 轮发散终止（&gt;1e12）；而 <span class="num">lr=0.08</span> 仅约 10 轮即贴近闭式解最优目标值 <strong class="num">0.19515</strong>。`;
+    } else {
+      minY = 0.45; maxY = 1.15; cfVal = 0.538;
+      series = [
+        { name: '标准化后数值 (lr=0.05，3轮收敛)', data: DATA.gd.num_std_05, col: C.c2 },
+        { name: '未标准化 (lr=0.005，缓慢震荡)', data: DATA.gd.num_raw_005, col: C.c3 },
+        { name: '未标准化 (lr=0.001，极慢未收敛)', data: DATA.gd.num_raw_001, col: C.c1 }
+      ];
+      callout.innerHTML = `<strong style="color:var(--error)">未标准化发散说明：</strong>未标准化时特征尺度相差超 20 倍、Hessian 条件数极大，<span class="num">raw_num_lr = 0.02</span> 首轮即超过停止阈值（&gt;1e12）发散终止；经 Z-score 标准化后 <span class="num">lr = 0.05</span> 仅 3 轮即平稳收敛至最优损失 <strong class="num">0.538</strong>。`;
+    }
+    const yOf = v => pad.t + ph * (1 - (Math.min(maxY, Math.max(minY, v)) - minY) / (maxY - minY));
+
+    for (let k = 0; k <= 4; k++) {
+      const yv = minY + ((maxY - minY) / 4) * k;
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': k ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(2)));
+    }
+    [0, 4, 9, 14, 19, 24, 29, 34, 35].forEach(idx => {
+      svg.appendChild(svgEl('text', { x: xOf(idx), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `E${epochs[idx]}`));
+    });
+
+    // Closed-form optimal line
+    const ycf = yOf(cfVal);
+    svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: ycf, y2: ycf, stroke: C.fg, 'stroke-dasharray': '5,4', opacity: 0.75 }));
+    svg.appendChild(svgEl('text', { x: W - pad.r - 4, y: ycf - 6, 'text-anchor': 'end', fill: C.fg, 'font-size': 12 }, `闭式解最优损失 ${cfVal}`));
+
+    series.forEach((s, si) => {
+      let d = '';
+      s.data.forEach((v, i) => {
+        if (v === null || v > maxY * 1.05) return;
+        d += `${d ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)} `;
+      });
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: s.col, 'stroke-width': 2.5 }));
+      const lx = pad.l + si * 255;
+      svg.appendChild(svgEl('rect', { x: lx, y: 4, width: 10, height: 10, rx: 2, fill: s.col }));
+      svg.appendChild(svgEl('text', { x: lx + 14, y: 13, fill: C.fg, 'font-size': 12 }, s.name));
+    });
+
+    const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+    svg.appendChild(hl);
+    const colW = pw / (epochs.length - 1);
+    epochs.forEach((ep, i) => {
+      const hit = svgEl('rect', { x: xOf(i) - colW / 2, y: pad.t, width: colW, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => {
+        hl.setAttribute('x1', xOf(i)); hl.setAttribute('x2', xOf(i)); hl.setAttribute('visibility', 'visible');
+        const rows = series.map(s => `${s.name.split(' ')[0]}：<span class="num">${s.data[i] != null ? s.data[i].toFixed(3) : '发散'}</span>`).join('<br/>');
+        showTip(e, `<strong>Epoch ${ep}</strong><br/>${rows}`);
+      });
+      hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+      svg.appendChild(hit);
+    });
+  }
+}
+
+function renderQ3Charts() {
+  const C = colors();
+  // 3A. Decision Tree U-Curve
+  {
+    const el = document.getElementById('chart-q3-depth');
+    const W = 440, H = 270, pad = { l: 46, r: 16, t: 24, b: 38 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const minY = 0.2, maxY = 0.8;
+    const xOf = i => pad.l + (i / (Q3_DEPTHS.length - 1)) * pw;
+    const yOf = v => pad.t + ph * (1 - (v - minY) / (maxY - minY));
+
+    // Underfit & Overfit zones
+    svg.appendChild(svgEl('rect', { x: pad.l, y: pad.t, width: xOf(3) - pad.l, height: ph, fill: C.c3, opacity: 0.09 }));
+    svg.appendChild(svgEl('rect', { x: xOf(3), y: pad.t, width: W - pad.r - xOf(3), height: ph, fill: C.error, opacity: 0.08 }));
+    svg.appendChild(svgEl('text', { x: (pad.l + xOf(3)) / 2, y: pad.t + 16, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, '欠拟合(高偏差)'));
+    svg.appendChild(svgEl('text', { x: (xOf(3) + W - pad.r) / 2, y: pad.t + 16, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, '过拟合(高方差)'));
+
+    [0.2, 0.35, 0.5, 0.65, 0.8].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': '3,3' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(2)));
+    });
+    Q3_DEPTHS.forEach((r, i) => svg.appendChild(svgEl('text', { x: xOf(i), y: H - 10, 'text-anchor': 'middle', fill: i === 3 ? C.fg : C.muted, 'font-size': 12, 'font-weight': i === 3 ? '700' : '400' }, r.d)));
+
+    const dTr = Q3_DEPTHS.map((r, i) => `${i ? 'L' : 'M'}${xOf(i)},${yOf(r.tr)}`).join(' ');
+    const dVa = Q3_DEPTHS.map((r, i) => `${i ? 'L' : 'M'}${xOf(i)},${yOf(r.va)}`).join(' ');
+    svg.appendChild(svgEl('path', { d: dTr, fill: 'none', stroke: C.c1, 'stroke-width': 2.2, 'stroke-dasharray': '5,3' }));
+    svg.appendChild(svgEl('path', { d: dVa, fill: 'none', stroke: C.c4, 'stroke-width': 2.6 }));
+
+    // Best marker at depth=10
+    svg.appendChild(svgEl('circle', { cx: xOf(3), cy: yOf(0.4531), r: 6, fill: C.success, stroke: C.card, 'stroke-width': 2 }));
+    svg.appendChild(svgEl('text', { x: xOf(3), y: yOf(0.4531) - 10, 'text-anchor': 'middle', fill: C.success, 'font-size': 12, 'font-weight': '700' }, '谷底 0.4531'));
+
+    Q3_DEPTHS.forEach((r, i) => {
+      svg.appendChild(svgEl('circle', { cx: xOf(i), cy: yOf(r.tr), r: 3.5, fill: C.c1 }));
+      svg.appendChild(svgEl('circle', { cx: xOf(i), cy: yOf(r.va), r: 3.5, fill: C.c4 }));
+      const hit = svgEl('rect', { x: xOf(i) - 20, y: pad.t, width: 40, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => showTip(e, `<strong>max_depth = ${r.d}</strong><br/>训练 RMSLE：<span class="num">${r.tr.toFixed(4)}</span><br/>时序验证 RMSLE：<span class="num">${r.va.toFixed(4)}</span><br/>泛化间隙：<span class="num">+${(r.va - r.tr).toFixed(4)}</span>`));
+      hit.addEventListener('pointerleave', hideTip);
+      svg.appendChild(hit);
+    });
+
+    svg.appendChild(svgEl('rect', { x: pad.l + 6, y: 4, width: 10, height: 10, rx: 2, fill: C.c4 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 20, y: 13, fill: C.fg, 'font-size': 12 }, '前滚验证 RMSLE'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 135, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 149, y: 13, fill: C.fg, 'font-size': 12 }, '训练集 RMSLE'));
+  }
+
+  // 3B. 9 Models horizontal bar
+  {
+    const el = document.getElementById('chart-q3-models');
+    const key = STATE.q3Fold;
+    const W = 600, rowH = 30, pad = { l: 176, r: 58, t: 10, b: 14 };
+    const H = pad.t + pad.b + Q3_MODELS.length * rowH;
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r;
+    const maxV = 0.70;
+    const grpCol = { lin: C.c3, tree: C.c4, ens: C.c5, gbdt: C.c1, hyb: C.c2 };
+
+    Q3_MODELS.forEach((m, i) => {
+      const y = pad.t + i * rowH;
+      const v = m[key];
+      const bw = Math.min(pw, (v / maxV) * pw);
+      svg.appendChild(svgEl('text', { x: pad.l - 8, y: y + 18, 'text-anchor': 'end', fill: i >= 7 ? C.fg : C.muted, 'font-size': 12, 'font-weight': i === 8 ? '700' : '400' }, m.name));
+      svg.appendChild(svgEl('rect', { x: pad.l, y: y + 5, width: pw, height: 18, rx: 4, fill: C.content }));
+      const bar = svgEl('rect', { x: pad.l, y: y + 5, width: bw, height: 18, rx: 4, fill: grpCol[m.grp], opacity: i === 8 ? 0.96 : 0.78, class: 'cursor-pointer' });
+      bar.addEventListener('pointermove', e => showTip(e, `<strong>${m.name}</strong><br/>3折均值：<span class="num">${m.mean.toFixed(4)}</span><br/>F1/F2/F3：<span class="num">${m.f1.toFixed(3)} / ${m.f2.toFixed(3)} / ${m.f3.toFixed(3)}</span><br/>解读：${m.note}`));
+      bar.addEventListener('pointerleave', hideTip);
+      svg.appendChild(bar);
+      svg.appendChild(svgEl('text', { x: pad.l + bw + 6, y: y + 18, fill: C.fg, 'font-size': 12, 'font-weight': i >= 7 ? '700' : '500' }, v.toFixed(4)));
+    });
+  }
+
+  // 3C. 4-Tier Feature Availability Ablation
+  {
+    const el = document.getElementById('chart-q3-ablation');
+    const W = 500, H = 210, pad = { l: 46, r: 16, t: 24, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = 0.62;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    [0, 0.2, 0.4, 0.6].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(1)));
+    });
+
+    const tiers = [
+      { label: 'Tier 1 (90维)', lgb: 0.3527, hyb: 0.3352 },
+      { label: 'Tier 2 (87维)', lgb: 0.3532, hyb: 0.3342 },
+      { label: 'Tier 3 (73维)', lgb: 0.3798, hyb: 0.3347 },
+      { label: 'Tier 4 (37维)', lgb: 0.5721, hyb: null }
+    ];
+    svg.appendChild(svgEl('rect', { x: pad.l + 6, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 20, y: 13, fill: C.fg, 'font-size': 12 }, '纯 LightGBM'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 115, y: 4, width: 10, height: 10, rx: 2, fill: C.c2 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 129, y: 13, fill: C.fg, 'font-size': 12 }, 'Stage-1 + LGBM-ET 混合架构'));
+
+    const step = pw / 4;
+    tiers.forEach((t, i) => {
+      const cx = pad.l + step * (i + 0.5);
+      const bw = 30;
+      const y1 = yOf(t.lgb);
+      const r1 = svgEl('rect', { x: t.hyb ? cx - bw - 2 : cx - bw / 2, y: y1, width: bw, height: yOf(0) - y1, rx: 4, fill: C.c1, opacity: 0.82, class: 'cursor-pointer' });
+      r1.addEventListener('pointermove', e => showTip(e, `<strong>${t.label}</strong><br/>纯 LightGBM：<span class="num">${t.lgb.toFixed(4)}</span>`));
+      r1.addEventListener('pointerleave', hideTip);
+      svg.appendChild(r1);
+      svg.appendChild(svgEl('text', { x: t.hyb ? cx - bw / 2 - 2 : cx, y: y1 - 4, 'text-anchor': 'middle', fill: C.fg, 'font-size': 12 }, t.lgb.toFixed(3)));
+      if (t.hyb !== null) {
+        const y2 = yOf(t.hyb);
+        const r2 = svgEl('rect', { x: cx + 2, y: y2, width: bw, height: yOf(0) - y2, rx: 4, fill: C.c2, opacity: 0.9, class: 'cursor-pointer' });
+        r2.addEventListener('pointermove', e => showTip(e, `<strong>${t.label}</strong><br/>混合架构：<span class="num">${t.hyb.toFixed(4)}</span>`));
+        r2.addEventListener('pointerleave', hideTip);
+        svg.appendChild(r2);
+        svg.appendChild(svgEl('text', { x: cx + bw / 2 + 2, y: y2 - 4, 'text-anchor': 'middle', fill: C.success, 'font-size': 12, 'font-weight': '600' }, t.hyb.toFixed(3)));
+      }
+      svg.appendChild(svgEl('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, t.label));
+    });
+  }
+}
+
+function renderQ4Charts() {
+  const C = colors();
+  // 4A. Out-of-sample Changepoint (roll / cusum / r2)
+  {
+    const el = document.getElementById('chart-q4-cp');
+    const mode = STATE.q4Cp;
+    const W = 600, H = 290, pad = { l: 50, r: 16, t: 28, b: 36 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+    const regA = DATA.drift.reg_all, regP = DATA.drift.reg_peak, casA = DATA.drift.cas_all;
+    // Map dates (2012-06-01 .. 2012-09-30 => 121 days) to [0..1]
+    const dayIdx = mmdd => {
+      const [m, d] = mmdd.split('-').map(Number);
+      const offs = { 6: 0, 7: 30, 8: 61, 9: 92 };
+      return offs[m] + (d - 1);
+    };
+    const xDate = mmdd => pad.l + (dayIdx(mmdd) / 121) * pw;
+
+    const colIdx = mode === 'roll' ? 1 : mode === 'cusum' ? 2 : 3;
+    const minY = mode === 'roll' ? -0.45 : mode === 'cusum' ? -2.3 : 0;
+    const maxY = mode === 'roll' ? 0.34 : mode === 'cusum' ? 4.4 : 0.42;
+    const yOf = v => pad.t + ph * (1 - (v - minY) / (maxY - minY));
+
+    for (let k = 0; k <= 4; k++) {
+      const yv = minY + ((maxY - minY) / 4) * k;
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': '3,3' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv.toFixed(2)));
+    }
+    if (minY < 0 && maxY > 0) {
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: yOf(0), y2: yOf(0), stroke: C.muted, opacity: 0.6 }));
+    }
+
+    ['06-01', '06-20', '07-10', '08-01', '08-11', '09-01', '09-30'].forEach(dt => {
+      const x = xDate(dt);
+      svg.appendChild(svgEl('text', { x, y: H - 10, 'text-anchor': 'middle', fill: dt === '08-11' ? C.error : C.muted, 'font-size': 12, 'font-weight': dt === '08-11' ? '700' : '400' }, dt));
+    });
+
+    // Changepoint vertical marker 08-11
+    const xcp = xDate('08-11');
+    svg.appendChild(svgEl('line', { x1: xcp, x2: xcp, y1: pad.t, y2: pad.t + ph, stroke: C.error, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+    svg.appendChild(svgEl('text', { x: xcp + 4, y: pad.t + 14, fill: C.error, 'font-size': 12, 'font-weight': '700' }, '切点 08-11'));
+
+    const plotSeries = (rows, col, dash = '', w = 2.4) => {
+      let d = '';
+      rows.forEach(r => {
+        if (r[colIdx] === null) return;
+        d += `${d ? 'L' : 'M'}${xDate(r[0]).toFixed(1)},${yOf(r[colIdx]).toFixed(1)} `;
+      });
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': dash }));
+    };
+
+    plotSeries(regA, C.c1);
+    plotSeries(regP, C.c4, '', 2.6);
+    if (mode !== 'r2') plotSeries(casA, C.c2, '5,3', 2.0);
+    else plotSeries(casA, C.c2, '4,4', 1.6);
+
+    svg.appendChild(svgEl('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c4 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '工作日高峰 (08-10)'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 150, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 164, y: 13, fill: C.fg, 'font-size': 12 }, '会员全体 (08-11)'));
+    svg.appendChild(svgEl('rect', { x: pad.l + 285, y: 4, width: 10, height: 10, rx: 2, fill: C.c2 }));
+    svg.appendChild(svgEl('text', { x: pad.l + 299, y: 13, fill: C.fg, 'font-size': 12 }, '非会员对照'));
+
+    // Hover columns based on regA dates
+    const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+    svg.appendChild(hl);
+    const pMap = Object.fromEntries(regP.map(r => [r[0], r]));
+    const cMap = Object.fromEntries(casA.map(r => [r[0], r]));
+    regA.forEach((r, i) => {
+      const x = xDate(r[0]);
+      const hit = svgEl('rect', { x: x - 5, y: pad.t, width: 10, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => {
+        hl.setAttribute('x1', x); hl.setAttribute('x2', x); hl.setAttribute('visibility', 'visible');
+        const pr = pMap[r[0]], cr = cMap[r[0]];
+        const lbl = mode === 'roll' ? '滑窗残差' : mode === 'cusum' ? 'CUSUM' : '阶跃 R²';
+        showTip(e, `<strong>2012-${r[0]}</strong> (${lbl})<br/>会员全体：<span class="num">${r[colIdx] != null ? r[colIdx] : '—'}</span><br/>工作日高峰：<span class="num">${pr && pr[colIdx] != null ? pr[colIdx] : '(非工作日)'}</span><br/>非会员对照：<span class="num">${cr && cr[colIdx] != null ? cr[colIdx] : '—'}</span>`);
+      });
+      hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+      svg.appendChild(hit);
+    });
+  }
+
+  // 4B. 24-hour relative residual shift bars
+  {
+    const el = document.getElementById('chart-q4-hrshift');
+    const W = 440, H = 185, pad = { l: 42, r: 10, t: 18, b: 28 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const minY = -25, maxY = 10;
+    const yOf = v => pad.t + ph * (1 - (v - minY) / (maxY - minY));
+    const y0 = yOf(0);
+    const peaks = new Set([7, 8, 9, 17, 18, 19]);
+
+    [-20, -10, 0, 10].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: yv === 0 ? C.muted : C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 5, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, `${yv}%`));
+    });
+
+    const step = pw / 24;
+    DATA.drift.hr_wd.forEach((v, h) => {
+      const x = pad.l + h * step + 1.5;
+      const bw = step - 3;
+      const y = v >= 0 ? yOf(v) : y0;
+      const bh = Math.abs(yOf(v) - y0);
+      const col = peaks.has(h) ? C.c4 : C.c1;
+      const r = svgEl('rect', { x, y, width: bw, height: Math.max(1.5, bh), rx: 2, fill: col, opacity: peaks.has(h) ? 0.92 : 0.65, class: 'cursor-pointer' });
+      r.addEventListener('pointermove', e => showTip(e, `<strong>${String(h).padStart(2, '0')}:00</strong>${peaks.has(h) ? ' (通勤高峰)' : ''}<br/>工作日会员漂移：<span class="num">${v > 0 ? '+' : ''}${v}%</span><br/>非工作日会员漂移：<span class="num">${DATA.drift.hr_wk[h] > 0 ? '+' : ''}${DATA.drift.hr_wk[h]}%</span>`));
+      r.addEventListener('pointerleave', hideTip);
+      svg.appendChild(r);
+      if (h % 4 === 0) svg.appendChild(svgEl('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${h}h`));
+    });
+    svg.appendChild(svgEl('text', { x: W - pad.r, y: 12, 'text-anchor': 'end', fill: C.c4, 'font-size': 12 }, '红色：通勤高峰 7–9 / 17–19h (-14%~-21%)'));
+  }
+
+  // 4C. 8 Strategies Comparison
+  {
+    const el = document.getElementById('chart-q4-strats');
+    const key = STATE.q4Strat;
+    const rows = Q4_STRATS.filter(s => s[key] !== null);
+    const W = 640, rowH = 26, pad = { l: 215, r: 58, t: 8, b: 10 };
+    const H = pad.t + pad.b + rows.length * rowH;
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r;
+    const maxV = key === 'q3' ? 0.40 : key === 'sep' ? 0.34 : 0.30;
+
+    rows.forEach((s, i) => {
+      const y = pad.t + i * rowH;
+      const v = s[key];
+      const bw = Math.min(pw, (v / maxV) * pw);
+      const col = s.hi ? C.success : s.name.includes('漂移开') || s.name.includes('指示') ? C.c1 : C.muted;
+      svg.appendChild(svgEl('text', { x: pad.l - 8, y: y + 17, 'text-anchor': 'end', fill: s.hi ? C.fg : C.muted, 'font-size': 12, 'font-weight': s.hi ? '700' : '400' }, s.name));
+      svg.appendChild(svgEl('rect', { x: pad.l, y: y + 5, width: pw, height: 15, rx: 4, fill: C.content }));
+      const bar = svgEl('rect', { x: pad.l, y: y + 5, width: bw, height: 15, rx: 4, fill: col, opacity: s.hi ? 0.95 : 0.72, class: 'cursor-pointer' });
+      bar.addEventListener('pointermove', e => showTip(e, `<strong>${s.name}</strong><br/>整月 2012-09：<span class="num">${s.sep.toFixed(5)}</span><br/>09-10~30 补充：<span class="num">${s.mid.toFixed(5)}</span><br/>Q3 3折均值：<span class="num">${s.q3 !== null ? s.q3.toFixed(5) : '—'}</span>`));
+      bar.addEventListener('pointerleave', hideTip);
+      svg.appendChild(bar);
+      svg.appendChild(svgEl('text', { x: pad.l + bw + 6, y: y + 17, fill: s.hi ? C.success : C.fg, 'font-size': 12, 'font-weight': s.hi ? '700' : '500' }, v.toFixed(5)));
+    });
+  }
+
+  // 4D. K-Means Centroids
+  {
+    const el = document.getElementById('chart-q4-kmeans');
+    const sel = STATE.q4Km;
+    const W = 560, H = 240, pad = { l: 46, r: 16, t: 24, b: 34 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const maxY = 15.5;
+    const xOf = h => pad.l + (h / 23) * pw;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+
+    [0, 5, 10, 15].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, `${yv}%`));
+    });
+    [0, 4, 8, 12, 16, 20, 23].forEach(h => svg.appendChild(svgEl('text', { x: xOf(h), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${h}h`)));
+
+    const specs = [
+      { k: 'c0', name: 'C0 晴好通勤 (330天, 晚峰17h)', col: C.c1 },
+      { k: 'c1', name: 'C1 周末休闲 (184天, 午峰13h)', col: C.c3 },
+      { k: 'c2', name: 'C2 雨天工作日 (55天, 早峰8h)', col: C.c4 }
+    ];
+    specs.forEach((sp, si) => {
+      const arr = DATA.kmeans.centroids[sp.k];
+      const active = sel === 'all' || sel === sp.k;
+      const d = arr.map((v, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      svg.appendChild(svgEl('path', { d, fill: 'none', stroke: sp.col, 'stroke-width': active ? 2.6 : 1.2, opacity: active ? 1 : 0.2 }));
+      const lx = pad.l + si * 172;
+      svg.appendChild(svgEl('rect', { x: lx, y: 4, width: 10, height: 10, rx: 2, fill: sp.col, opacity: active ? 1 : 0.3 }));
+      svg.appendChild(svgEl('text', { x: lx + 14, y: 13, fill: C.fg, 'font-size': 12, opacity: active ? 1 : 0.4 }, sp.name.split(' ')[0] + ' ' + sp.name.split(' ')[1]));
+    });
+
+    const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+    svg.appendChild(hl);
+    for (let h = 0; h < 24; h++) {
+      const hit = svgEl('rect', { x: xOf(h) - pw / 46, y: pad.t, width: pw / 23, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+      hit.addEventListener('pointermove', e => {
+        hl.setAttribute('x1', xOf(h)); hl.setAttribute('x2', xOf(h)); hl.setAttribute('visibility', 'visible');
+        showTip(e, `<strong>${String(h).padStart(2, '0')}:00 日内占比</strong><br/>C0 晴好通勤：<span class="num">${DATA.kmeans.centroids.c0[h]}%</span><br/>C1 周末休闲：<span class="num">${DATA.kmeans.centroids.c1[h]}%</span><br/>C2 雨天工作日：<span class="num">${DATA.kmeans.centroids.c2[h]}%</span>`);
+      });
+      hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+      svg.appendChild(hit);
+    }
+  }
+
+  // 4E. K-Means Weekday stacked bar
+  {
+    const el = document.getElementById('chart-q4-km-wd');
+    const W = 400, H = 150, pad = { l: 34, r: 10, t: 14, b: 26 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const maxY = 95;
+    const yOf = v => pad.t + ph * (1 - v / maxY);
+    const step = pw / 7, bw = step * 0.62;
+    const cols = { c0: C.c1, c1: C.c3, c2: C.c4 };
+
+    [0, 45, 90].forEach(yv => {
+      const y = yOf(yv);
+      svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+      svg.appendChild(svgEl('text', { x: pad.l - 5, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+    });
+
+    days.forEach((dn, di) => {
+      let acc = 0;
+      const cx = pad.l + step * (di + 0.5);
+      ['c0', 'c1', 'c2'].forEach(k => {
+        const v = DATA.kmeans.weekday[k][di];
+        if (!v) return;
+        const yTop = yOf(acc + v), yBot = yOf(acc);
+        const r = svgEl('rect', { x: cx - bw / 2, y: yTop, width: bw, height: Math.max(1, yBot - yTop), fill: cols[k], opacity: 0.85, class: 'cursor-pointer' });
+        r.addEventListener('pointermove', e => showTip(e, `<strong>${dn} 日型分布</strong><br/>C0 晴好通勤：${DATA.kmeans.weekday.c0[di]}天<br/>C1 周末休闲：${DATA.kmeans.weekday.c1[di]}天<br/>C2 雨天工作日：${DATA.kmeans.weekday.c2[di]}天`));
+        r.addEventListener('pointerleave', hideTip);
+        svg.appendChild(r);
+        acc += v;
+      });
+      svg.appendChild(svgEl('text', { x: cx, y: H - 6, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, dn));
+    });
+  }
+}
+
+function renderQ5() {
+  const C = colors();
+  // 5.1 Table
+  const tb = document.getElementById('q5-interval-table');
+  const rows3m = [
+    ['严格固定模型 (训≤05-31 / 校06月)', '0.29103', '79.17% / 89.09', '84.83% / 102.26', '84.96% / 102.42'],
+    ['并入校准集重训近似版', '0.28741', '79.89% / 90.07', '85.51% / 103.17', '85.60% / 103.26'],
+    ['独立分位数 LightGBM CQR (固定)', '—', '—', '90.13% / 139.34', '—']
+  ];
+  const rows1m = [
+    ['严格固定模型 (训≤07-31 / 校08月)', '0.26008', '87.08% / 99.40', '91.81% / 122.60', '91.81% / 122.63'],
+    ['并入校准集重训近似版 (吸收8月漂移)', '0.25322', '90.69% / 89.13', '95.83% / 109.71', '95.83% / 109.76'],
+    ['独立分位数 LightGBM CQR (固定)', '—', '—', '88.89% / 120.38', '—']
+  ];
+  const curRows = STATE.q5Val === '3m' ? rows3m : rows1m;
+  tb.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>评估口径 (名义 90%)</th>
+          <th>点预测 RMSLE</th>
+          <th>未校准残差分位</th>
+          <th>局部尺度 CQR</th>
+          <th>CQR+OOD (后处理)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${curRows.map((r, i) => `
+          <tr>
+            <td class="font-medium">${r[0]}</td>
+            <td class="num">${r[1]}</td>
+            <td class="num">${r[2]}</td>
+            <td class="num font-semibold" style="color:${i === 2 && STATE.q5Val === '3m' ? 'var(--success)' : 'var(--foreground)'}">${r[3]}</td>
+            <td class="num font-bold" style="color:${STATE.q5Val === '1m' ? 'var(--success)' : 'var(--chart-1)'}">${r[4]}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <div class="text-xs text-[var(--muted-foreground)] mt-2.5">
+      ${STATE.q5Val === '3m'
+        ? '7–9 月窗口中，主方案区间显著窄于独立分位数树（102.4 / 103.3 vs 139.3），但 3 个月实际覆盖率 84.96% / 85.60% 低于 90%（见右侧分段诊断）；统一单调规则在固定/重训中分别抬高 24/11 个上界。'
+        : '2012-09 单月漂移后稳态验证上，严格固定模型 Split CQR 覆盖 91.81%（均宽 122.63），重训近似版覆盖 95.83%（均宽 109.76）。注：仅代表单月口径，不可作 3 个月覆盖率。'}
+    </div>
+  `;
+
+  // 5.2 Forecast & Sandy Explorer
+  {
+    const el = document.getElementById('chart-q5-forecast');
+    const desc = document.getElementById('q5-win-desc');
+    const wmode = STATE.q5Win;
+    const W = 1040, H = 310, pad = { l: 48, r: 18, t: 28, b: 40 };
+    const svg = makeSvg(el, W, H);
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+    if (wmode === 'daily92') {
+      desc.innerHTML = `<strong class="text-[var(--foreground)]">全部 92 天测试期（2012-10-01 ~ 12-31，2,168h）</strong>：日均点预测 <strong>142.44</strong> 辆/h，平均 90% 宽 <strong>78.66</strong>，平均 Q75 调度 <strong>164.53</strong>；高亮飓风桑迪（10-28~30）与冬季风暴（12-26）。`;
+      const arr = DATA.test_daily;
+      const maxY = 300;
+      const xOf = i => pad.l + (i / (arr.length - 1)) * pw;
+      const yOf = v => pad.t + ph * (1 - v / maxY);
+
+      // Highlight Sandy (idx 27..29) & Winter storm (idx 86)
+      svg.appendChild(svgEl('rect', { x: xOf(26.5), y: pad.t, width: xOf(30) - xOf(26.5), height: ph, fill: C.error, opacity: 0.16 }));
+      svg.appendChild(svgEl('text', { x: xOf(28.2), y: pad.t + 14, 'text-anchor': 'middle', fill: C.error, 'font-size': 12, 'font-weight': '700' }, '飓风桑迪'));
+      svg.appendChild(svgEl('rect', { x: xOf(85.3), y: pad.t, width: xOf(86.7) - xOf(85.3), height: ph, fill: C.c5, opacity: 0.2 }));
+      svg.appendChild(svgEl('text', { x: xOf(86), y: pad.t + 14, 'text-anchor': 'middle', fill: C.c5, 'font-size': 12, 'font-weight': '700' }, '冬暴'));
+
+      [0, 75, 150, 225, 300].forEach(yv => {
+        const y = yOf(yv);
+        svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+        svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+      });
+      [0, 14, 28, 45, 61, 76, 91].forEach(i => svg.appendChild(svgEl('text', { x: xOf(i), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, arr[i][0])));
+
+      // Band polygon
+      const upPts = arr.map((r, i) => `${xOf(i).toFixed(1)},${yOf(r[4]).toFixed(1)}`);
+      const loPts = arr.slice().reverse().map((r, ri) => `${xOf(arr.length - 1 - ri).toFixed(1)},${yOf(r[3]).toFixed(1)}`);
+      svg.appendChild(svgEl('polygon', { points: upPts.concat(loPts).join(' '), fill: C.c1, opacity: 0.18 }));
+      svg.appendChild(svgEl('path', { d: arr.map((r, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[5]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c3, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+      svg.appendChild(svgEl('path', { d: arr.map((r, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[2]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c1, 'stroke-width': 2.4 }));
+
+      svg.appendChild(svgEl('rect', { x: pad.l + 6, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 20, y: 13, fill: C.fg, 'font-size': 12 }, '日均点预测 cnt'));
+      svg.appendChild(svgEl('rect', { x: pad.l + 135, y: 4, width: 10, height: 10, rx: 2, fill: C.c1, opacity: 0.25 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 149, y: 13, fill: C.fg, 'font-size': 12 }, '90% 预测区间 [lower, upper]'));
+      svg.appendChild(svgEl('rect', { x: pad.l + 325, y: 4, width: 10, height: 10, rx: 2, fill: C.c3 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 339, y: 13, fill: C.fg, 'font-size': 12 }, 'Q75 报童调度 dispatch'));
+
+      const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+      svg.appendChild(hl);
+      const colW = pw / (arr.length - 1);
+      arr.forEach((r, i) => {
+        const hit = svgEl('rect', { x: xOf(i) - colW / 2, y: pad.t, width: colW, height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+        hit.addEventListener('pointermove', e => {
+          hl.setAttribute('x1', xOf(i)); hl.setAttribute('x2', xOf(i)); hl.setAttribute('visibility', 'visible');
+          showTip(e, `<strong>2012-${r[0]}</strong>（记录 ${r[1]}h · 均温 ${r[8]}°C · 雨雪 ${r[7]}h）<br/>点预测：<span class="num">${r[2]}</span> 辆/h<br/>90% 区间：<span class="num">[${r[3]}, ${r[4]}]</span><br/>Q75 调度：<span class="num">${r[5]}</span> 辆/h`);
+        });
+        hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+        svg.appendChild(hit);
+      });
+    } else {
+      const winMap = {
+        sandy: {
+          rows: DATA.win_sandy, maxY: 580,
+          text: `<strong class="text-[var(--foreground)]">🌀 飓风桑迪窗口（2012-10-27 ~ 11-01）</strong>：10-29 仅存 1h、10-30 仅存 11h（红色阴影为连续 36h 疑似停运/缺测）；桑迪期 17/36h 触发 s_OOD&gt;1 非对称扩张（下界 1.4×、上界 0.25×），平均相对区间宽 <strong>1.447</strong>（常规日 0.853）。`
+        },
+        winter: {
+          rows: DATA.win_winter, maxY: 420,
+          text: `<strong class="text-[var(--foreground)]">❄️ 冬季风暴窗口（2012-12-25 ~ 12-27）</strong>：12-26 共 16h 恶劣雨雪（ws=3），点预测均值骤降至 <strong>27.83</strong> 辆/h；仅 1/24h 触发 OOD 扩张，较高相对宽度（1.736）主要由点预测分母较小引起。`
+        },
+        normal: {
+          rows: DATA.win_normal, maxY: 650,
+          text: `<strong class="text-[var(--foreground)]">☀️ 常规秋季周（2012-10-08 ~ 10-10）</strong>：10-08 哥伦布日假期呈午间单峰，10-09/10 恢复工作日双峰（晚峰达 556.8 辆/h）；90% CQR 区间随低谷/高峰自适应异方差缩放，Q75 调度紧贴上侧缓冲。`
+        }
+      };
+      const cfg = winMap[wmode];
+      desc.innerHTML = cfg.text;
+      const rows = cfg.rows;
+      const xOf = i => pad.l + (i / (rows.length - 1)) * pw;
+      const yOf = v => pad.t + ph * (1 - v / cfg.maxY);
+
+      for (let k = 0; k <= 4; k++) {
+        const yv = (cfg.maxY / 4) * k, y = yOf(yv);
+        svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': k ? '3,3' : '' }));
+        svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, Math.round(yv)));
+      }
+
+      // Shade missing hour gaps & rain hours
+      let gapStart = null;
+      const stepW = pw / (rows.length - 1);
+      rows.forEach((r, i) => {
+        if (r[1] === 0 && gapStart === null) gapStart = i;
+        if ((r[1] === 1 || i === rows.length - 1) && gapStart !== null) {
+          const endI = r[1] === 0 ? i : i - 1;
+          const gx = xOf(gapStart) - stepW / 2;
+          const gw = Math.max(stepW, xOf(endI) - xOf(gapStart) + stepW);
+          svg.appendChild(svgEl('rect', { x: gx, y: pad.t, width: gw, height: ph, fill: C.error, opacity: 0.16 }));
+          if (endI - gapStart >= 6) {
+            svg.appendChild(svgEl('text', { x: gx + gw / 2, y: pad.t + ph / 2, 'text-anchor': 'middle', fill: C.error, 'font-size': 12, 'font-weight': '700' }, '连续 36h 停运 / 采集缺测'));
+          }
+          gapStart = null;
+        }
+        if (r[1] === 1 && r[6] >= 3) {
+          svg.appendChild(svgEl('rect', { x: xOf(i) - stepW / 2, y: pad.t + ph - 8, width: stepW, height: 8, fill: C.c5, opacity: 0.7 }));
+        }
+      });
+
+      // Split into contiguous segments where ok===1
+      const segs = [];
+      let cur = [];
+      rows.forEach((r, i) => {
+        if (r[1] === 1) cur.push([i, r]);
+        else if (cur.length) { segs.push(cur); cur = []; }
+      });
+      if (cur.length) segs.push(cur);
+
+      segs.forEach(seg => {
+        if (seg.length === 1) {
+          const [i, r] = seg[0];
+          svg.appendChild(svgEl('line', { x1: xOf(i), x2: xOf(i), y1: yOf(r[3]), y2: yOf(r[4]), stroke: C.c1, 'stroke-width': 4, opacity: 0.4 }));
+          svg.appendChild(svgEl('circle', { cx: xOf(i), cy: yOf(r[2]), r: 3.5, fill: C.c1 }));
+          return;
+        }
+        const up = seg.map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[4]).toFixed(1)}`);
+        const lo = seg.slice().reverse().map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[3]).toFixed(1)}`);
+        svg.appendChild(svgEl('polygon', { points: up.concat(lo).join(' '), fill: C.c1, opacity: 0.2 }));
+        svg.appendChild(svgEl('path', { d: seg.map(([i, r], k) => `${k ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[5]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c3, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+        svg.appendChild(svgEl('path', { d: seg.map(([i, r], k) => `${k ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[2]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c1, 'stroke-width': 2.3 }));
+      });
+
+      // X ticks every 12 hours
+      rows.forEach((r, i) => {
+        if (i % 12 === 0 || i === rows.length - 1) {
+          svg.appendChild(svgEl('text', { x: xOf(i), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, r[0]));
+        }
+      });
+
+      // Legend
+      svg.appendChild(svgEl('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '点预测 cnt'));
+      svg.appendChild(svgEl('rect', { x: pad.l + 100, y: 4, width: 10, height: 10, rx: 2, fill: C.c1, opacity: 0.25 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 114, y: 13, fill: C.fg, 'font-size': 12 }, '90% 局部CQR+OOD区间'));
+      svg.appendChild(svgEl('rect', { x: pad.l + 272, y: 4, width: 10, height: 10, rx: 2, fill: C.c3 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 286, y: 13, fill: C.fg, 'font-size': 12 }, 'Q75 调度量'));
+      svg.appendChild(svgEl('rect', { x: pad.l + 372, y: 4, width: 10, height: 10, rx: 2, fill: C.c5, opacity: 0.7 }));
+      svg.appendChild(svgEl('text', { x: pad.l + 386, y: 13, fill: C.fg, 'font-size': 12 }, '底条：恶劣雨雪 (ws=3)'));
+
+      const hl = svgEl('line', { x1: 0, x2: 0, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '3,3', visibility: 'hidden' });
+      svg.appendChild(hl);
+      rows.forEach((r, i) => {
+        const hit = svgEl('rect', { x: xOf(i) - stepW / 2, y: pad.t, width: Math.max(4, stepW), height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+        hit.addEventListener('pointermove', e => {
+          hl.setAttribute('x1', xOf(i)); hl.setAttribute('x2', xOf(i)); hl.setAttribute('visibility', 'visible');
+          if (r[1] === 0) {
+            showTip(e, `<strong>2012-${r[0]}:00</strong><br/><span style="color:var(--error)">⚠ 测试集无记录（飓风期间停运/缺测）</span>`);
+          } else {
+            const wsTxt = ['', '晴/少云', '雾/阴天', '小雨/小雪', '暴雨/暴雪'][r[6]] || r[6];
+            showTip(e, `<strong>2012-${r[0]}:00</strong> · ${wsTxt} (${r[9]}°C)<br/>点预测：<strong class="num">${r[2]}</strong> 辆 · Q75 调度：<strong class="num">${r[5]}</strong> 辆<br/>90% 区间：<span class="num">[${r[3]}, ${r[4]}]</span><br/>湿度 <span class="num">${Math.round(r[7] * 100)}%</span> · 风速 <span class="num">${r[8]}</span>`);
+          }
+        });
+        hit.addEventListener('pointerleave', () => { hl.setAttribute('visibility', 'hidden'); hideTip(); });
+        svg.appendChild(hit);
+      });
+    }
+  }
+
+  renderNewsvendor();
+}
+
+// Inverse standard normal CDF (Acklam rational approximation)
+function normInv(p) {
+  const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+  const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+  const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+  const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const pl = 0.02425, ph = 1 - pl;
+  if (p < pl) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  if (p > ph) {
+    const q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+
+function renderNewsvendor() {
+  const C = colors();
+  const ratio = STATE.nvRatio; // c_u / c_o, with c_o = 1
+  const pStar = ratio / (ratio + 1);
+  const zStar = normInv(pStar);
+
+  // Representative rush hour: log(1+Y) ~ N(mu, sigma^2), y_hat = 380, sigma = 0.24
+  const yHat = 380, mu = Math.log(1 + yHat), sigma = 0.24;
+  const dStar = Math.max(0, Math.exp(mu + zStar * sigma) - 1);
+
+  // Numerical expected cost E[1*(d-Y)+ + ratio*(Y-d)+] using 120 Gauss-like uniform quantile samples
+  const samples = [];
+  for (let i = 0; i < 120; i++) {
+    const u = (i + 0.5) / 120;
+    samples.push(Math.max(0, Math.exp(mu + normInv(u) * sigma) - 1));
+  }
+  const expCost = d => {
+    let s = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const y = samples[i];
+      s += d >= y ? (d - y) : ratio * (y - d);
+    }
+    return s / samples.length;
+  };
+
+  const cPoint = expCost(yHat);
+  const cOpt = expCost(dStar);
+  const savePct = ((cPoint - cOpt) / cPoint) * 100;
+
+  document.getElementById('nv-ratio-val').textContent = `${ratio.toFixed(1)}×`;
+  document.getElementById('nv-pstar').textContent = `${(pStar * 100).toFixed(1)}%`;
+  document.getElementById('nv-dstar').textContent = `${Math.round(dStar)} 辆`;
+  document.getElementById('nv-saving').textContent = `${savePct >= 0 ? '-' : '+'}${Math.abs(savePct).toFixed(1)}%`;
+
+  const el = document.getElementById('chart-q5-nv');
+  const W = 520, H = 220, pad = { l: 50, r: 16, t: 22, b: 34 };
+  const svg = makeSvg(el, W, H);
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+  const dMin = 240, dMax = 620, nPts = 76;
+  const pts = [];
+  let maxC = 0;
+  for (let i = 0; i <= nPts; i++) {
+    const d = dMin + ((dMax - dMin) * i) / nPts;
+    const c = expCost(d);
+    pts.push([d, c]);
+    if (c > maxC) maxC = c;
+  }
+  maxC = Math.min(maxC, cOpt * 3.8);
+  const xOf = d => pad.l + ((d - dMin) / (dMax - dMin)) * pw;
+  const yOf = c => pad.t + ph * (1 - Math.min(maxC, c) / maxC);
+
+  for (let k = 0; k <= 4; k++) {
+    const yv = (maxC / 4) * k, y = yOf(yv);
+    svg.appendChild(svgEl('line', { x1: pad.l, x2: W - pad.r, y1: y, y2: y, stroke: C.cardBorder, 'stroke-dasharray': k ? '3,3' : '' }));
+    svg.appendChild(svgEl('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, Math.round(yv)));
+  }
+  [250, 350, 450, 550, 620].forEach(dv => svg.appendChild(svgEl('text', { x: xOf(dv), y: H - 10, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${dv}辆`)));
+
+  const pathD = pts.map(([d, c], i) => `${i ? 'L' : 'M'}${xOf(d).toFixed(1)},${yOf(c).toFixed(1)}`).join(' ');
+  svg.appendChild(svgEl('path', { d: pathD, fill: 'none', stroke: C.c1, 'stroke-width': 2.5 }));
+
+  // Point prediction vertical line
+  const xPt = xOf(yHat), yPt = yOf(cPoint);
+  svg.appendChild(svgEl('line', { x1: xPt, x2: xPt, y1: pad.t, y2: pad.t + ph, stroke: C.muted, 'stroke-dasharray': '4,3' }));
+  svg.appendChild(svgEl('circle', { cx: xPt, cy: yPt, r: 4.5, fill: C.muted }));
+  svg.appendChild(svgEl('text', { x: xPt - 4, y: pad.t + 14, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, `点预测 ${yHat}`));
+
+  // Optimal d* marker
+  const dClamped = Math.min(dMax, Math.max(dMin, dStar));
+  const xOpt = xOf(dClamped), yOpt = yOf(cOpt);
+  svg.appendChild(svgEl('line', { x1: xOpt, x2: xOpt, y1: yOpt, y2: pad.t + ph, stroke: C.success, 'stroke-width': 1.8, 'stroke-dasharray': '4,3' }));
+  svg.appendChild(svgEl('circle', { cx: xOpt, cy: yOpt, r: 6, fill: C.success, stroke: C.card, 'stroke-width': 2 }));
+  svg.appendChild(svgEl('text', { x: Math.min(W - pad.r - 45, Math.max(pad.l + 45, xOpt)), y: Math.max(pad.t + 16, yOpt - 10), 'text-anchor': 'middle', fill: C.success, 'font-size': 12, 'font-weight': '700' }, `最优 d*=${Math.round(dStar)} (成本 ${cOpt.toFixed(1)})`));
+
+  // Hover on curve
+  const colW = pw / nPts;
+  pts.forEach(([d, c]) => {
+    const hit = svgEl('rect', { x: xOf(d) - colW / 2, y: pad.t, width: Math.max(5, colW), height: ph, fill: 'transparent', class: 'cursor-crosshair' });
+    hit.addEventListener('pointermove', e => showTip(e, `<strong>调度量 d = ${Math.round(d)} 辆</strong><br/>期望每小时成本：<span class="num">${c.toFixed(1)}</span> 元<br/>（设定 c_o=1, c_u=${ratio.toFixed(1)}, 高峰 ŷ=380）`));
+    hit.addEventListener('pointerleave', hideTip);
+    svg.appendChild(hit);
+  });
+}
+
+// ==================== NAVIGATION & EVENTS ====================
+function renderActiveTab() {
+  if (STATE.tab === 'overview') renderOverview();
+  else if (STATE.tab === 'q1') { renderAuditCards(); renderQ1Charts(); }
+  else if (STATE.tab === 'q2') renderQ2Charts();
+  else if (STATE.tab === 'q3') renderQ3Charts();
+  else if (STATE.tab === 'q4') renderQ4Charts();
+  else if (STATE.tab === 'q5') renderQ5();
+}
+
+function switchTab(tab) {
+  STATE.tab = tab;
+  document.querySelectorAll('#main-tabs .tab-btn').forEach(b => b.dataset.active = String(b.dataset.tab === tab));
+  document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'panel-' + tab));
+  hideTip();
+  renderActiveTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.getElementById('main-tabs').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (btn) switchTab(btn.dataset.tab);
+});
+
+function bindSegmented(containerId, stateKey, onChange) {
+  const el = document.getElementById(containerId);
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    STATE[stateKey] = btn.dataset.val || btn.dataset.cat;
+    el.querySelectorAll('.seg-btn').forEach(b => b.dataset.active = String(b === btn));
+    onChange();
+  });
+}
+
+bindSegmented('audit-filter', 'auditCat', renderAuditCards);
+bindSegmented('q1-hourly-mode', 'q1Hourly', renderQ1Charts);
+bindSegmented('q2-gd-mode', 'q2Gd', renderQ2Charts);
+bindSegmented('q3-fold-sel', 'q3Fold', renderQ3Charts);
+bindSegmented('q4-cp-mode', 'q4Cp', renderQ4Charts);
+bindSegmented('q4-strat-metric', 'q4Strat', renderQ4Charts);
+bindSegmented('q4-km-sel', 'q4Km', renderQ4Charts);
+bindSegmented('q5-val-sel', 'q5Val', renderQ5);
+bindSegmented('q5-win-sel', 'q5Win', renderQ5);
+
+document.getElementById('nv-ratio').addEventListener('input', e => {
+  STATE.nvRatio = parseFloat(e.target.value);
+  renderNewsvendor();
+});
+document.getElementById('nv-reset').addEventListener('click', () => {
+  STATE.nvRatio = 3.0;
+  document.getElementById('nv-ratio').value = '3.0';
+  renderNewsvendor();
+});
+
+window.addEventListener('themechange', renderActiveTab);
+renderActiveTab();
+</script>
+<div style="max-width:72rem;margin:0 auto 2.5rem;padding:0 1.5rem;font-size:12px;color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;"><span>存档版本切换：</span><a href="./index.html" style="color:var(--link);text-decoration:none;">苹果官网风宣传页</a> · <a href="./story-deck.html" style="color:var(--link);text-decoration:none;">7 幕大白话演示版</a> · <a href="./monograph.html" style="color:var(--link);text-decoration:none;">杂志叙事长文版</a> · <a href="./dashboard.html" style="color:var(--link);text-decoration:none;">Q1–Q5 全指标仪表盘</a></div>
+</body>
+</html>

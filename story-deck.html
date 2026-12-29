@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一堂听得懂的 AI 故事 · 共享单车需求预测项目讲解</title>
+  <link rel="stylesheet" href="./assets/theme-and-utils.css" />
+  <script src="./assets/theme-toggle.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+    .serif { font-family: Georgia, "Noto Serif SC", "Songti SC", serif; }
+    .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; }
+    .inset { background: var(--content); border: 1px solid var(--card-border); border-radius: 14px; }
+    .tint-blue { background: color-mix(in srgb, var(--chart-1) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--chart-1) 38%, var(--border)); }
+    .tint-green { background: color-mix(in srgb, var(--success) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--success) 38%, var(--border)); }
+    .tint-amber { background: color-mix(in srgb, var(--warning) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--warning) 38%, var(--border)); }
+    .tint-red { background: color-mix(in srgb, var(--error) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--error) 42%, var(--border)); }
+    .btn-pill {
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+    .btn-pill[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .btn-pill:active { transform: scale(0.98); }
+    .slide { display: none; animation: fadeIn 220ms ease; }
+    .slide.active { display: block; }
+    body.scroll-all .slide { display: block !important; margin-bottom: 28px; }
+    body.scroll-all .slide-pager { display: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .dot-nav {
+      width: 10px; height: 10px; border-radius: 999px;
+      background: var(--border);
+      transition: width 180ms ease, background-color 180ms ease;
+    }
+    .dot-nav[data-active="true"] {
+      width: 28px;
+      background: var(--primary);
+    }
+    .sim-dot {
+      width: 100%; aspect-ratio: 1 / 1; border-radius: 4px;
+      transition: background-color 120ms ease;
+    }
+    svg text { user-select: none; }
+    .no-scrollbar::-webkit-scrollbar { height: 4px; }
+    .no-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased">
+
+<!-- Top Presenter Toolbar -->
+<header class="sticky top-0 z-40 bg-[var(--background)] border-b border-[var(--border)]">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold" style="background: var(--primary); color: var(--primary-foreground)">通俗讲解版</span>
+      <span class="text-xs sm:text-sm font-semibold truncate">让电脑看懂一座城市的共享单车</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 text-xs shrink-0">
+      <button id="toggle-notes" data-active="true" class="btn-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">🎤 口播提词：开</button>
+      <button id="toggle-jargon" data-active="false" class="btn-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">🔬 术语对照：关</button>
+      <button id="toggle-mode" data-active="false" class="btn-pill px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">📄 长页浏览</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+
+  <!-- ==================== SLIDE 1: HOOK & CITY PULSE ==================== -->
+  <section class="slide active card p-5 sm:p-8 space-y-6" data-slide="0">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--chart-1)">第 1 幕 · 缘起</span>
+      <span class="num">1 / 7 · 约 3 分钟讲完</span>
+    </div>
+
+    <div class="space-y-3">
+      <h1 class="serif text-2xl sm:text-4xl font-bold leading-snug">
+        假如明天让你接手一座城市的共享单车，<br/>你最头疼什么？
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)] max-w-3xl">
+        早上 8 点，地铁口一群人举着手机抢不到车；下午 2 点，写字楼底下停满空车没人骑；更怕遇到台风暴雨，或者客流突然变化。我们的项目就是：<strong class="text-[var(--foreground)]">教电脑看懂天气、日历和城市作息，提前 3 个月算准每个小时要多少辆车，顺便帮运营省下一大笔调度钱。</strong>
+      </p>
+    </div>
+
+    <!-- Interactive City Heartbeat -->
+    <div class="inset p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-sm font-bold">先感受一下：一座城市竟然有“两种截然不同的心跳”</div>
+          <div class="text-xs text-[var(--muted-foreground)]">点按钮切换，看看人们在不同日子里都是几点骑车（基于 15,211 小时真实记录）</div>
+        </div>
+        <div id="s1-toggle" class="flex gap-1.5">
+          <button class="btn-pill px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-val="both" data-active="true">对比看</button>
+          <button class="btn-pill px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-val="wd" data-active="false">💼 打工人工作日</button>
+          <button class="btn-pill px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-val="wk" data-active="false">🌳 周末与假期</button>
+        </div>
+      </div>
+      <div id="chart-s1" class="w-full overflow-x-auto"></div>
+    </div>
+
+    <!-- 3 Plain Outcomes -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="p-4 rounded-xl tint-blue">
+        <div class="text-xs text-[var(--muted-foreground)]">成果一 · 猜得准</div>
+        <div class="text-xl font-bold mt-1">误差压缩超 <span class="num" style="color: var(--chart-1)">80%</span></div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">从笨办法一路进化到 7 模型专家团<span class="jargon-note hidden">（RMSLE 1.31 → 0.25）</span></div>
+      </div>
+      <div class="p-4 rounded-xl tint-amber">
+        <div class="text-xs text-[var(--muted-foreground)]">成果二 · 查得明</div>
+        <div class="text-xl font-bold mt-1">抓出 <span class="num" style="color: var(--warning)">7</span> 坑 + 神秘日</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">揪出作弊列与错乱气温，反推出 <span class="num">8月11日</span> 客流突变</div>
+      </div>
+      <div class="p-4 rounded-xl tint-green">
+        <div class="text-xs text-[var(--muted-foreground)]">成果三 · 省得下</div>
+        <div class="text-xl font-bold mt-1">调度立省 <span class="num" style="color: var(--success)">34.5%</span></div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-1">算清缺车与空车的账，风暴来袭还能自动报警</div>
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「大家好，今天不用任何晦涩公式，我用一个“当共享单车大管家”的故事，讲讲我们怎么用两年真实城市数据，帮运营提前 3 个月算准每个小时的用车量。你看上面这张图，工作日像两座山峰——早 8 点和晚 5 点打工人抢车；周末则像个小山丘，大家睡到中午才慢悠悠出门骑车。」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: DATA MINEFIELD ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="1">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--error)">第 2 幕 · 先排雷再干活</span>
+      <span class="num">2 / 7</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-3xl font-bold">第一关：给数据“排雷”——警惕最隐蔽的“作弊外挂”</h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        做菜前得先挑坏菜叶。这份从真实系统导出的数据表面上“一个空格都没有”，但我们像法医一样逐列体检，竟然揪出 <strong class="text-[var(--foreground)]">7 个大坑</strong>。其中最致命的，是一个叫“站点负载”的陷阱：
+      </p>
+    </div>
+
+    <!-- Interactive Leakage Trap Demo -->
+    <div id="leak-box" class="rounded-2xl p-5 space-y-4 transition">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-sm sm:text-base font-bold" id="leak-title">✅ 正确做法：踢掉“作弊列”，靠真本事学天气和日历</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5" id="leak-sub">练习题和真正上岗用的是同一套信息，表现稳稳当当。</div>
+        </div>
+        <button id="leak-btn" class="px-4 py-2 rounded-xl font-bold text-xs cursor-pointer border-0" style="background: var(--error); color: var(--primary-foreground)">
+          😈 点我看“偷懒用外挂”会怎样
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+        <div class="inset p-4 space-y-2">
+          <div class="flex justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">平时模拟考（内部测试）</span>
+            <strong id="leak-exam-txt" class="num text-sm">靠谱 · 误差 0.35</strong>
+          </div>
+          <div class="w-full h-3.5 rounded-full bg-[var(--card)] overflow-hidden">
+            <div id="leak-exam-bar" class="h-full rounded-full transition-all duration-300" style="width: 14%; background: var(--chart-1)"></div>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)]" id="leak-exam-desc">老老实实用气温、风速、星期几和小时预测。</div>
+        </div>
+
+        <div class="inset p-4 space-y-2">
+          <div class="flex justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">真正上岗预测未来 3 个月</span>
+            <strong id="leak-real-txt" class="num text-sm" style="color: var(--success)">稳健落地 · 误差 0.33</strong>
+          </div>
+          <div class="w-full h-3.5 rounded-full bg-[var(--card)] overflow-hidden">
+            <div id="leak-real-bar" class="h-full rounded-full transition-all duration-300" style="width: 13%; background: var(--success)"></div>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)]" id="leak-real-desc">未来不依赖事后数据，预测准确可靠。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Other 4 Everyday Data Bugs -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div class="inset p-3.5 space-y-1">
+        <div class="text-base">🌡️</div>
+        <div class="font-bold text-sm">气温错放大了 41 倍</div>
+        <p class="text-[var(--muted-foreground)] m-0">有连续 6 天忘了换算单位，好比把 30°C 记成了 1200°C！发现后一键除以 41 还原。</p>
+      </div>
+      <div class="inset p-3.5 space-y-1">
+        <div class="text-base">🔁</div>
+        <div class="font-bold text-sm">122 条重复记账</div>
+        <p class="text-[var(--muted-foreground)] m-0">同一小时记了两遍，而且日期全打乱了。我们去重并重新按时间排好队。</p>
+      </div>
+      <div class="inset p-3.5 space-y-1">
+        <div class="text-base">🌧️</div>
+        <div class="font-bold text-sm">大雨天湿度居然是 0%</div>
+        <p class="text-[var(--muted-foreground)] m-0">2011年3月10日下了整天雨，传感器却报湿度 0%。用前后正常小时平滑补回。</p>
+      </div>
+      <div class="inset p-3.5 space-y-1">
+        <div class="text-base">🥶</div>
+        <div class="font-bold text-sm">大夏天体感温度“卡死”</div>
+        <p class="text-[var(--muted-foreground)] m-0">8月盛夏 35°C，体感温度却卡在低温一整天；另外查到冬天一天疑似恒值但温差很小，克制未乱改。</p>
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「很多人以为人工智能就是把数据扔进去一键出结果，其实第一步“挑错”最关键。你看这个按钮——原始表格里藏了一列“站点负载”，在过去数据里它和真实租车量几乎一模一样，就像卷子背后印着参考答案；可真正预测未来时这列全是空白（-1）。如果不揪出来直接拿去训练，平时模拟考看着像学霸，一上岗误差瞬间暴涨 14 倍！」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: HOW AI LEARNS ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="2">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--chart-2)">第 3 幕 · 炼成“专家团”</span>
+      <span class="num">3 / 7</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-3xl font-bold">第二关：从“一根死直线”到“7 位专家联合会诊”</h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        怎么让电脑越猜越准？我们用三个大白话原则，一步步把预测水平提上去（点击下面任意阶段看差别）：
+      </p>
+    </div>
+
+    <!-- 3 Plain Principles -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div class="inset p-4 space-y-1.5">
+        <div class="font-bold text-sm" style="color: var(--chart-1)">① 别把“钟表”当“直尺”</div>
+        <p class="text-[var(--muted-foreground)] m-0">如果把 0 点到 23 点直接当数字，电脑会以为 23 点离 0 点最远！改给每个小时发“独立身份牌”<span class="jargon-note hidden">（One-Hot 编码 + log1p）</span>后，误差直接砍掉一半。</p>
+      </div>
+      <div class="inset p-4 space-y-1.5">
+        <div class="font-bold text-sm" style="color: var(--chart-3)">② 考试绝不“偷看明天”</div>
+        <p class="text-[var(--muted-foreground)] m-0">随机抽题考相当于知道早上 8 点和 10 点去猜 9 点，太容易得虚高分！我们强制<strong>遮住未来 3 个月盲考</strong><span class="jargon-note hidden">（三折前滚时序验证）</span>，只信真实力。</p>
+      </div>
+      <div class="inset p-4 space-y-1.5">
+        <div class="font-bold text-sm" style="color: var(--success)">③ 三个臭皮匠 + 看日出日落</div>
+        <p class="text-[var(--muted-foreground)] m-0">给模型补充“天黑了吗、前两小时下没下雨、明天放不放假”等 90 条线索，再请 <strong>7 个不同流派的模型</strong>投票综合，既看大势又抓细节。</p>
+      </div>
+    </div>
+
+    <!-- Visual Step Evolution -->
+    <div class="inset p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm font-bold">直观对比：四代预测方案的“犯错程度”（越短越准）</span>
+        <span class="text-xs text-[var(--muted-foreground)]">同场盲考 · 提前预测未来 3 个月</span>
+      </div>
+      <div id="chart-s3" class="w-full overflow-x-auto"></div>
+      <div class="text-xs text-[var(--muted-foreground)] pt-1">
+        💡 <strong>顺手验证了“边界意识”：</strong>我们专门做实验把“未来天气预报”和“记录缺测信息”逐层拿掉测试，证明最终方案不靠任何事后捷径，靠的是真本事<span class="jargon-note hidden">（Tier 1 90维 0.3352 → 去缺测 87维 0.3342 → 去显式前瞻 73维 0.3347）</span>。
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「教电脑预测就像培养调度员：第一代新手只会画直线，连早晚高峰都分不清；后来我们教它认钟点、按月盲考不偷题，还加入了日落时间和连续降雨规律；最后我们没把鸡蛋放一个篮子里，而是组建了 7 位各有专长的“专家团”联合投票——有的擅长看全年大增长，有的擅长算下雨天，误差一路砍掉大半！」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: AUGUST 11 DETECTIVE ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="3">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--chart-4)">第 4 幕 · 数据大侦探</span>
+      <span class="num">4 / 7</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-3xl font-bold">第三关：破案“8 月 11 日”——谁把通勤会员变少了？</h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        出题人给我们设了个悬念：<strong class="text-[var(--foreground)]">“夏天后期会员业务悄悄做过一次调整，但我不告诉你是哪天，也不说影响了多少。”</strong>我们把模型变成“测谎仪”——只让它学 5 月底之前的历史，去猜 6–9 月该有多少人骑车，看看哪一天现实突然对不上号！
+      </p>
+    </div>
+
+    <div class="inset p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm font-bold">“测谎仪”记录（2012 年 6 月 — 9 月：实际比预期多还是少？）</div>
+        <button id="s4-reveal-btn" class="px-3.5 py-1.5 rounded-xl font-bold text-xs cursor-pointer border-0" style="background: var(--primary); color: var(--primary-foreground)">
+          🔍 点击揭晓破案时刻
+        </button>
+      </div>
+      <div id="chart-s4" class="w-full overflow-x-auto"></div>
+      <div id="s4-verdict" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="card p-3">
+          <div class="text-[var(--muted-foreground)]">精准锁定突变日</div>
+          <div class="text-lg font-bold num mt-0.5" style="color: var(--error)">2012 年 8 月 11 日</div>
+          <div class="text-[var(--muted-foreground)]">工作日高峰最早在 <strong>8 月 10 日</strong> 拐头<span class="jargon-note hidden">（CUSUM 与阶跃 SSE 双窗一致）</span></div>
+        </div>
+        <div class="card p-3">
+          <div class="text-[var(--muted-foreground)]">受影响人群：精准定位</div>
+          <div class="text-lg font-bold mt-0.5" style="color: var(--chart-4)">仅会员下降 · 游客没事</div>
+          <div class="text-[var(--muted-foreground)]">工作日早晚高峰会员骤降 <strong class="num">-18%</strong>，游客同期反而略涨</div>
+        </div>
+        <div class="card p-3">
+          <div class="text-[var(--muted-foreground)]">给模型打上“记忆补丁”</div>
+          <div class="text-lg font-bold mt-0.5" style="color: var(--success)">9 月预测更准</div>
+          <div class="text-[var(--muted-foreground)]">告诉模型 8 月 11 日后新常态，9 月误差再降<span class="jargon-note hidden">（0.2559 → 0.2532）</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「这是整个项目最有意思的“侦探环节”。看这张图：绿色虚线是临时游客，整个夏天稳稳当当；红色线是工作日早晚高峰的办卡会员——前面一直好好的，但点一下“揭晓破案时刻”你会发现，一过 8 月 11 日，红线就像踩空了台阶一样断崖下跌了近 18%！只看数据不问人，我们就把隐藏的业务变化日期和受影响人群全查了出来。」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: HURRICANE SANDY & HUMILITY ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="4">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--chart-5)">第 5 幕 · 懂边界的 AI</span>
+      <span class="num">5 / 7</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-3xl font-bold">第四关：当飓风桑迪来袭，靠谱的 AI 懂得“坦白不确定”</h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        比起死板地说“明天 8 点一定有 380 人”，更好的预测是给出一个<strong class="text-[var(--foreground)]">90% 靠谱范围</strong>（比如 310~450 人）。尤其在 2012 年 10 月底，城市撞上了历史罕见的<strong class="text-[var(--foreground)]">飓风桑迪</strong>——切换下面两个场景，看看我们的系统怎么应对！
+      </p>
+    </div>
+
+    <div class="inset p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm font-bold" id="s5-label">🌀 飓风桑迪来袭（2012 年 10 月 27 日 — 11 月 1 日）</div>
+        <div id="s5-switch" class="flex gap-1.5">
+          <button class="btn-pill px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-val="sandy" data-active="true">🌀 飓风桑迪现场</button>
+          <button class="btn-pill px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium cursor-pointer" data-val="normal" data-active="false">☀️ 平时好天气对比</button>
+        </div>
+      </div>
+      <div id="chart-s5" class="w-full overflow-x-auto"></div>
+      <div id="s5-explain" class="text-xs text-[var(--muted-foreground)]"></div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+      <div class="p-4 rounded-xl tint-blue space-y-1">
+        <div class="font-bold text-sm">遇到“没见过的大风暴”，绝不硬猜</div>
+        <p class="text-[var(--muted-foreground)] m-0">两年历史里暴雨暴雪记录只有 <strong>3 条</strong>（强风暴不到 1%）。当系统察觉狂风暴雨超出见识范围，会主动<strong>大幅向下拉宽风险带</strong>（相对宽度从 0.85 扩至 1.45），并亮灯提示“请切回人工与市政防灾预案”。<span class="jargon-note hidden">（局部尺度 CQR + 非对称 OOD 扩张，桑迪 17/36h 触发）</span></p>
+      </div>
+      <div class="p-4 rounded-xl tint-amber space-y-1">
+        <div class="font-bold text-sm">科研诚实：也大方坦白系统的短板</div>
+        <p class="text-[var(--muted-foreground)] m-0">我们不仅报喜，还做了拆解体检：9 月单月区间覆盖达 <strong>91.8%</strong>，但在 7–9 月三个月长跨度里，7 月盛夏有一段低估了客流导致覆盖降到 <strong>85%</strong>；另外未来测试期没有真实答案，我们也明确标注“不可自称 100% 命中”。</p>
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「好天气猜得准不算稀奇，遇到意外怎么应对才见真章。你看平时（点“平时好天气对比”），我们的蓝色预测带又窄又稳；但切回 10 月底的“飓风桑迪”，中间直接出现整整 36 小时的停运空白！系统知道自己没见过这么大的飓风，没有强行装懂，而是主动把安全范围拉宽、向调度员发出预警。」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: INTERACTIVE BOSS DISPATCH GAME ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="5">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--success)">第 6 幕 · 互动体验：当一分钟单车老板</span>
+      <span class="num">6 / 7</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-3xl font-bold">第五关：为什么故意“多备一点车”，反而省下 34.5% 的钱？</h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        算一笔超现实的经济账：<strong class="text-[var(--foreground)]">多运 1 辆车闲着只花 1 块钱，但少 1 辆车让乘客扫不到、流失客户亏 3 块钱！</strong>假设今晚高峰预测有 <strong class="num text-[var(--foreground)]">380</strong> 人骑车，但实际需求有波动——现在轮到你拍板，拖动滑块试试派多少辆最省钱！
+      </p>
+    </div>
+
+    <!-- Hands-on Boss Game -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 inset p-4 sm:p-5 space-y-4">
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <span class="font-bold">🚲 你决定派多少辆车到站点？</span>
+            <strong id="boss-d-txt" class="text-xl num" style="color: var(--primary)">449 辆</strong>
+          </div>
+          <input id="boss-slider" type="range" min="280" max="540" step="1" value="449" class="w-full accent-[var(--primary)] cursor-pointer" />
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button class="preset-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-d="380">方案A：预测多少派多少 (380辆)</button>
+            <button class="preset-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-d="456">方案B：拍脑袋多加20% (456辆)</button>
+            <button class="preset-btn px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer font-semibold" style="color: var(--success)" data-d="449">✨ AI 75% 最优备车法 (449辆)</button>
+          </div>
+        </div>
+
+        <!-- 100 Rush-Hour Scenarios Dot Matrix -->
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap justify-between text-xs text-[var(--muted-foreground)]">
+            <span>模拟 100 个类似晚高峰的真实客流波动（每格 = 1 天）</span>
+            <span id="boss-rate-txt" class="font-semibold text-[var(--foreground)]">75 天够用 · 25 天缺车</span>
+          </div>
+          <div id="boss-grid" class="grid gap-1" style="grid-template-columns: repeat(20, minmax(0, 1fr));"></div>
+          <div class="flex gap-4 text-xs text-[var(--muted-foreground)] pt-0.5">
+            <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--chart-1)"></span>车够用（每多 1 辆仅亏 1 元）</span>
+            <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm" style="background: var(--error)"></span>缺车了！（每少 1 辆重亏 3 元）</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Bill Comparison -->
+      <div class="lg:col-span-5 flex flex-col justify-between gap-3">
+        <div class="card p-4 space-y-3">
+          <div class="text-xs font-bold text-[var(--muted-foreground)] uppercase">你的方案 vs 直觉派车 · 实时账单</div>
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs text-[var(--muted-foreground)]">你当前每小时平均损失：</span>
+            <strong id="boss-cost" class="text-2xl num" style="color: var(--success)">120.7 元</strong>
+          </div>
+          <div class="text-xs space-y-1 text-[var(--muted-foreground)]">
+            <div class="flex justify-between"><span>其中“多放空车”花费：</span><span id="boss-over" class="num text-[var(--foreground)]"></span></div>
+            <div class="flex justify-between"><span>其中“缺车流失”损失：</span><span id="boss-under" class="num" style="color: var(--error)"></span></div>
+          </div>
+          <div id="boss-verdict" class="p-2.5 rounded-lg text-xs font-medium"></div>
+        </div>
+
+        <div class="p-4 rounded-xl tint-green space-y-1.5 text-xs">
+          <div class="font-bold text-sm">🏆 真实 9 月全月验证战绩</div>
+          <div class="flex items-baseline gap-2">
+            <span class="num text-2xl font-bold" style="color: var(--success)">33.59 元/h</span>
+            <span class="text-[var(--muted-foreground)]">vs 按预测直派 <span class="num line-through">51.24</span> 元</span>
+          </div>
+          <p class="text-[var(--muted-foreground)] m-0">按 <strong>75% 够用概率</strong>（<span class="num">3÷(3+1)=75%</span>）动态多备车，9 月直接降本 <strong>34.5%</strong>，7–9 月整体也比直派省下 <strong>29.7%</strong>！<span class="jargon-note hidden">（报童模型 Q0.75，LocSig75 方案）</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 讲解话术：</strong>「最后这一步最接地气——怎么把预测变成真金白银？大家可以亲自滑一下这个滑块！因为少一辆车亏 3 块、多放一辆只亏 1 块，就像卖早点怕卖断货一样，按预测值刚好派 380 辆时，有一半的日子会缺车，红格子一大片、亏得特别惨；而往右多备一点到 75% 够用线，红格子少了一大半，总成本直接创最低——在真实 9 月数据上省下了超过三分之一的损失！」
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: CLOSING TAKEAWAYS ==================== -->
+  <section class="slide card p-5 sm:p-8 space-y-6" data-slide="6">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span class="font-bold tracking-wider uppercase" style="color: var(--primary)">第 7 幕 · 总结</span>
+      <span class="num">7 / 7 · 感谢聆听</span>
+    </div>
+
+    <div class="space-y-2">
+      <h2 class="serif text-2xl sm:text-4xl font-bold leading-snug">
+        不只是一次算法作业，<br/>而是一套能落地的“聪明决策闭环”
+      </h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)] max-w-3xl">
+        如果只记住关于这个项目的四句话，那就是：
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div class="inset p-4 space-y-1.5">
+        <div class="text-xs font-bold" style="color: var(--error)">01 · 先查假象，再谈聪明</div>
+        <div class="text-sm font-bold">识破 7 类数据陷阱，拒绝“作弊高分”</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">揪出训练相关性 99.6% 但未来全空白的泄露列，修好错放 41 倍的气温与卡死的传感器。</p>
+      </div>
+      <div class="inset p-4 space-y-1.5">
+        <div class="text-xs font-bold" style="color: var(--chart-1)">02 · 严格盲考，专家会诊</div>
+        <div class="text-sm font-bold">不偷看未来，7 模型协同把误差压到最低</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">用未来 3 个月盲考淘汰虚高评估，结合日出日落与连续天气，集结 7 个异构模型协同预测。</p>
+      </div>
+      <div class="inset p-4 space-y-1.5">
+        <div class="text-xs font-bold" style="color: var(--chart-4)">03 · 敏锐察觉，及时纠偏</div>
+        <div class="text-sm font-bold">像侦探一样锁定 8 月 11 日客流突变</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">仅凭数据发现工作日通勤会员骤降 18% 而游客无碍，迅速给模型打补丁适应新常态。</p>
+      </div>
+      <div class="inset p-4 space-y-1.5">
+        <div class="text-xs font-bold" style="color: var(--success)">04 · 坦白风险，算清省钱账</div>
+        <div class="text-sm font-bold">飓风来袭会报警，科学备车省下 34.5%</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">用 90% 靠谱范围和风暴预警守住底线，用 75% 报童调度直接降低运维成本；全部 2,168 小时交付 100% 通过复现检验。</p>
+      </div>
+    </div>
+
+    <div class="p-4 rounded-xl tint-blue flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div>
+        <strong class="text-sm text-[var(--foreground)]">全流程确定性可复现 · 诚实透明</strong>
+        <div class="text-[var(--muted-foreground)] mt-0.5">历经两轮独立审阅、完成 11 项自我纠偏；在相同环境下重复运行结果逐字节一致。</div>
+      </div>
+      <button id="restart-btn" class="px-3.5 py-1.5 rounded-lg font-semibold cursor-pointer border-0" style="background: var(--primary); color: var(--primary-foreground)">↺ 回到第 1 幕</button>
+    </div>
+
+    <div class="presenter-note p-3.5 rounded-xl bg-[var(--content)] border-l-4 text-xs sm:text-sm" style="border-left-color: var(--primary)">
+      <strong>🎤 收尾话术：</strong>「总结起来，这个项目让我们明白：好的人工智能从来不是炫耀复杂名词，而是<strong>把脏数据洗干净、用诚实的方法考试、第一时间发现业务变化、在极端风暴前敢说不确定、最后真正帮人省下 34.5% 的成本</strong>。谢谢大家，欢迎提问！」
+    </div>
+  </section>
+
+  <!-- Bottom Slide Pager -->
+  <div class="slide-pager mt-5 flex items-center justify-between gap-3">
+    <button id="btn-prev" class="px-4 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm font-semibold cursor-pointer">← 上一幕</button>
+    <div id="dots" class="flex items-center gap-2"></div>
+    <button id="btn-next" class="px-4 py-2 rounded-xl border-0 text-xs sm:text-sm font-semibold cursor-pointer" style="background: var(--primary); color: var(--primary-foreground)">下一幕 →</button>
+  </div>
+  <div class="slide-pager text-center text-xs text-[var(--muted-foreground)] mt-2">
+    支持键盘 <span class="num">←</span> / <span class="num">→</span> 翻页 · 演示给别人看时可点击顶部「🎤 口播提词」一键隐藏话术
+  </div>
+
+</main>
+
+<script>
+// ==================== REAL PROJECT DATA SUBSET ====================
+const WD = [26.6,12.4,6.4,3.8,4.0,17.8,74.4,208.0,337.6,172.4,98.6,114.4,145.0,142.5,131.3,142.7,210.3,377.1,357.8,252.9,185.1,138.8,103.3,65.0];
+const WK = [65.8,51.4,40.0,20.1,6.0,6.4,13.6,30.8,75.6,124.5,188.0,229.9,269.4,272.6,266.1,263.1,259.4,240.1,211.8,177.4,132.0,107.7,88.7,64.4];
+
+// Real out-of-sample rolling residuals (Jun-Sep 2012): [MM-DD, reg_peak, cas_all]
+const DRIFT_PEAK = [["06-05",-0.034],["06-11",0.176],["06-15",0.149],["06-21",0.093],["06-27",0.063],["07-03",0.018],["07-10",0.077],["07-16",0.182],["07-20",0.187],["07-26",0.226],["08-01",0.24],["08-07",0.269],["08-09",0.257],["08-10",0.184],["08-13",0.095],["08-15",-0.024],["08-17",-0.097],["08-21",-0.087],["08-27",-0.022],["08-31",-0.069],["09-05",-0.075],["09-11",-0.018],["09-17",-0.075],["09-21",-0.069],["09-28",-0.039]];
+const DRIFT_CAS  = [["06-05",-0.103],["06-11",0.038],["06-15",0.044],["06-21",0.023],["06-27",0.001],["07-03",-0.199],["07-11",-0.052],["07-17",0.004],["07-21",0.046],["07-27",0.103],["08-02",-0.075],["08-07",0.046],["08-09",0.098],["08-11",0.07],["08-13",0.053],["08-15",0.006],["08-18",0.004],["08-22",0.058],["08-26",0.164],["08-30",0.093],["09-05",0.086],["09-11",0.019],["09-17",0.088],["09-21",0.057],["09-29",-0.076]];
+
+// Real hourly predictions (subset every 2h for clean storytelling view, preserving exact 36h Sandy gap!)
+const SANDY = [["10-27 12",1,458.9,398.5,534.1],["10-27 16",1,389.7,314.4,466.8],["10-27 20",1,186.0,148.4,235.3],["10-28 00",1,73.0,43.3,107.0],["10-28 04",1,8.4,2.1,17.9],["10-28 08",1,82.9,57.0,115.0],["10-28 12",1,321.6,268.7,397.8],["10-28 16",1,185.6,88.5,265.4],["10-28 20",1,29.9,6.9,59.0],["10-29 00",1,6.4,0.0,18.9],["10-29 04",0],["10-29 08",0],["10-29 12",0],["10-29 16",0],["10-29 20",0],["10-30 00",0],["10-30 04",0],["10-30 08",0],["10-30 12",0],["10-30 14",1,21.8,1.4,57.1],["10-30 17",1,109.2,12.9,262.4],["10-30 19",1,185.8,25.5,358.5],["10-30 22",1,79.5,11.1,145.4],["10-31 02",1,3.7,0.7,8.5],["10-31 08",1,384.5,338.2,468.6],["10-31 12",1,165.4,140.2,217.8],["10-31 17",1,390.5,347.2,459.6],["10-31 22",1,109.9,86.0,141.4],["11-01 04",1,4.9,0.9,10.5],["11-01 08",1,383.9,302.8,443.0]];
+const NORMAL = [["10-08 00",1,52.6,28.4,87.7],["10-08 04",1,5.7,1.0,16.7],["10-08 08",1,111.9,65.3,271.2],["10-08 12",1,304.7,224.9,419.7],["10-08 16",1,215.3,117.7,351.5],["10-08 20",1,121.3,64.5,208.0],["10-09 00",1,17.8,8.1,32.4],["10-09 04",1,3.3,0.5,10.3],["10-09 08",1,379.0,277.3,485.0],["10-09 12",1,181.8,145.1,244.7],["10-09 17",1,480.2,409.8,583.6],["10-09 21",1,171.2,135.7,227.8],["10-10 00",1,27.5,18.0,44.7],["10-10 04",1,4.8,1.0,10.2],["10-10 08",1,466.6,418.0,543.3],["10-10 12",1,211.3,181.1,258.9],["10-10 17",1,556.8,485.6,626.7],["10-10 21",1,193.9,157.5,234.6]];
+
+// ==================== STATE ====================
+const ST = {
+  slide: 0,
+  total: 7,
+  notes: true,
+  jargon: false,
+  scrollAll: false,
+  s1Mode: 'both',
+  leakOn: false,
+  s4Revealed: false,
+  s5Mode: 'sandy',
+  bossD: 449
+};
+
+function cv(k, fb) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || fb; }
+function P() {
+  return {
+    fg: cv('--foreground', '#e5e7eb'),
+    muted: cv('--muted-foreground', '#9ca3af'),
+    border: cv('--border', '#374151'),
+    cBorder: cv('--card-border', '#2d3748'),
+    card: cv('--card', '#1f2937'),
+    content: cv('--content', '#111827'),
+    primary: cv('--primary', '#3b82f6'),
+    success: cv('--success', '#10b981'),
+    warning: cv('--warning', '#f59e0b'),
+    error: cv('--error', '#ef4444'),
+    c1: cv('--chart-1', '#3b82f6'),
+    c2: cv('--chart-2', '#10b981'),
+    c3: cv('--chart-3', '#f59e0b'),
+    c4: cv('--chart-4', '#ef4444'),
+    c5: cv('--chart-5', '#8b5cf6')
+  };
+}
+function se(tag, attrs = {}, txt = null) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (txt !== null) el.textContent = txt;
+  return el;
+}
+function mkSvg(box, w, h) {
+  box.innerHTML = '';
+  const svg = se('svg', { viewBox: `0 0 ${w} ${h}`, class: 'w-full h-auto block', style: `min-width:${Math.min(w, 300)}px` });
+  box.appendChild(svg);
+  return svg;
+}
+
+// ==================== SLIDE 1 CHART ====================
+function renderS1() {
+  const C = P();
+  const svg = mkSvg(document.getElementById('chart-s1'), 760, 220);
+  const pad = { l: 48, r: 16, t: 26, b: 32 }, pw = 696, ph = 162, maxY = 420;
+  const xOf = h => pad.l + (h / 23) * pw;
+  const yOf = v => pad.t + ph * (1 - v / maxY);
+
+  [0, 140, 280, 420].forEach(yv => {
+    const y = yOf(yv);
+    svg.appendChild(se('line', { x1: pad.l, x2: 744, y1: y, y2: y, stroke: C.cBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+    svg.appendChild(se('text', { x: pad.l - 8, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+  });
+  [0, 4, 8, 12, 16, 20, 23].forEach(h => svg.appendChild(se('text', { x: xOf(h), y: 212, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, `${h}:00`)));
+
+  const draw = (arr, col, op) => {
+    const top = arr.map((v, i) => `${i ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+    svg.appendChild(se('path', { d: `${top} L${xOf(23)},${yOf(0)} L${xOf(0)},${yOf(0)} Z`, fill: col, opacity: op }));
+    svg.appendChild(se('path', { d: top, fill: 'none', stroke: col, 'stroke-width': 3 }));
+  };
+  if (ST.s1Mode !== 'wd') {
+    draw(WK, C.c3, 0.22);
+    svg.appendChild(se('circle', { cx: xOf(13), cy: yOf(272.6), r: 5, fill: C.c3 }));
+    svg.appendChild(se('text', { x: xOf(13), y: yOf(272.6) - 10, 'text-anchor': 'middle', fill: C.c3, 'font-size': 12, 'font-weight': '700' }, '周末午后 273辆/h'));
+  }
+  if (ST.s1Mode !== 'wk') {
+    draw(WD, C.c1, 0.22);
+    svg.appendChild(se('circle', { cx: xOf(8), cy: yOf(337.6), r: 5, fill: C.c1 }));
+    svg.appendChild(se('text', { x: xOf(8), y: yOf(337.6) - 10, 'text-anchor': 'middle', fill: C.c1, 'font-size': 12, 'font-weight': '700' }, '早8点高峰 338'));
+    svg.appendChild(se('circle', { cx: xOf(17), cy: yOf(377.1), r: 5, fill: C.c1 }));
+    svg.appendChild(se('text', { x: xOf(17), y: yOf(377.1) - 10, 'text-anchor': 'middle', fill: C.c1, 'font-size': 12, 'font-weight': '700' }, '晚5点高峰 377'));
+  }
+}
+
+// ==================== SLIDE 2 LEAKAGE DEMO ====================
+function renderS2Leak() {
+  const box = document.getElementById('leak-box');
+  const btn = document.getElementById('leak-btn');
+  const title = document.getElementById('leak-title');
+  const sub = document.getElementById('leak-sub');
+  const exTxt = document.getElementById('leak-exam-txt');
+  const exBar = document.getElementById('leak-exam-bar');
+  const exDesc = document.getElementById('leak-exam-desc');
+  const rlTxt = document.getElementById('leak-real-txt');
+  const rlBar = document.getElementById('leak-real-bar');
+  const rlDesc = document.getElementById('leak-real-desc');
+
+  if (!ST.leakOn) {
+    box.className = 'rounded-2xl p-5 space-y-4 transition tint-green';
+    btn.textContent = '😈 点我看“偷懒用外挂”会怎样';
+    btn.style.background = 'var(--error)';
+    title.textContent = '✅ 正确做法：踢掉“作弊列”，老老实实学天气和日历';
+    sub.textContent = '练习题和真正上岗用的是同一套信息，表现稳稳当当。';
+    exTxt.textContent = '扎实 · 误差 0.35';
+    exBar.style.width = '14%'; exBar.style.background = 'var(--chart-1)';
+    exDesc.textContent = '完全依靠气温、湿度、风速、星期和小时进行预测。';
+    rlTxt.textContent = '稳健落地 · 误差 0.33'; rlTxt.style.color = 'var(--success)';
+    rlBar.style.width = '13%'; rlBar.style.background = 'var(--success)';
+    rlDesc.textContent = '预测未来 3 个月依然保持同样水准，不翻车！';
+  } else {
+    box.className = 'rounded-2xl p-5 space-y-4 transition tint-red';
+    btn.textContent = '🛡️ 切回正常清洗方案';
+    btn.style.background = 'var(--success)';
+    title.textContent = '💥 翻车现场：偷懒用了“站点负载”作弊列！';
+    sub.textContent = '平时模拟考像学霸，一到真正预测未来（该列全为空白 -1），系统当场瘫痪！';
+    exTxt.textContent = '虚假学霸 · 误差 0.21';
+    exBar.style.width = '8%'; exBar.style.background = 'var(--warning)';
+    exDesc.textContent = '模型其实根本没学天气，全在抄“站点负载”这个事后答案！';
+    rlTxt.textContent = '💥 暴涨 14 倍 · 误差 2.93!'; rlTxt.style.color = 'var(--error)';
+    rlBar.style.width = '100%'; rlBar.style.background = 'var(--error)';
+    rlDesc.textContent = '未来没有实时负载，模型完全懵了，调度建议彻底报废！';
+  }
+}
+
+// ==================== SLIDE 3 EVOLUTION BARS ====================
+function renderS3() {
+  const C = P();
+  const svg = mkSvg(document.getElementById('chart-s3'), 740, 175);
+  const rows = [
+    { name: '第 1 代 · 笨直线（把小时当尺子）', v: 1.31, desc: '完全不懂早晚高峰', c: C.c4 },
+    { name: '第 2 代 · 认钟表的直线', v: 0.60, desc: '误差直接砍半！', c: C.c3 },
+    { name: '第 3 代 · 150 棵决策树投票', v: 0.40, desc: '开始懂“下雨+晚高峰”组合', c: C.c5 },
+    { name: '第 4 代 · 7 位专家团 + 90 线索', v: 0.33, desc: '全能最优（9月更达 0.25）', c: C.success }
+  ];
+  const padL = 225, padR = 175, pw = 740 - padL - padR;
+  rows.forEach((r, i) => {
+    const y = 12 + i * 40;
+    const bw = (r.v / 1.4) * pw;
+    svg.appendChild(se('text', { x: padL - 10, y: y + 18, 'text-anchor': 'end', fill: i === 3 ? C.fg : C.muted, 'font-size': 12, 'font-weight': i === 3 ? '700' : '400' }, r.name));
+    svg.appendChild(se('rect', { x: padL, y: y + 4, width: pw, height: 20, rx: 10, fill: C.card }));
+    svg.appendChild(se('rect', { x: padL, y: y + 4, width: bw, height: 20, rx: 10, fill: r.c, opacity: i === 3 ? 0.96 : 0.78 }));
+    svg.appendChild(se('text', { x: padL + bw + 8, y: y + 18, fill: i === 3 ? C.success : C.fg, 'font-size': 12, 'font-weight': '700' }, `${r.v.toFixed(2)}`));
+    svg.appendChild(se('text', { x: 736, y: y + 18, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, r.desc));
+  });
+}
+
+// ==================== SLIDE 4 DETECTIVE CHART ====================
+function renderS4() {
+  const C = P();
+  const svg = mkSvg(document.getElementById('chart-s4'), 760, 225);
+  const pad = { l: 58, r: 20, t: 26, b: 32 }, pw = 682, ph = 167;
+  const dayIdx = mmdd => { const [m, d] = mmdd.split('-').map(Number); return ({ 6: 0, 7: 30, 8: 61, 9: 92 })[m] + (d - 1); };
+  const xD = mmdd => pad.l + (dayIdx(mmdd) / 121) * pw;
+  const yOf = v => pad.t + ph * (1 - (v - (-0.25)) / (0.32 - (-0.25)));
+
+  // Zero baseline
+  const y0 = yOf(0);
+  svg.appendChild(se('line', { x1: pad.l, x2: 740, y1: y0, y2: y0, stroke: C.muted, 'stroke-dasharray': '4,3', opacity: 0.7 }));
+  svg.appendChild(se('text', { x: pad.l - 6, y: y0 + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '符合预期'));
+  svg.appendChild(se('text', { x: pad.l - 6, y: yOf(0.24) + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '高于预期'));
+  svg.appendChild(se('text', { x: pad.l - 6, y: yOf(-0.18) + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '低于预期'));
+
+  ['06-05', '07-01', '08-01', '08-11', '09-01', '09-28'].forEach(dt => {
+    svg.appendChild(se('text', { x: xD(dt), y: 215, 'text-anchor': 'middle', fill: (dt === '08-11' && ST.s4Revealed) ? C.error : C.muted, 'font-size': 12, 'font-weight': (dt === '08-11' && ST.s4Revealed) ? '700' : '400' }, dt === '08-11' ? '8月11日' : dt.replace('-', '月') + '日'));
+  });
+
+  if (ST.s4Revealed) {
+    const xcp = xD('08-11');
+    svg.appendChild(se('rect', { x: xcp, y: pad.t, width: 740 - xcp, height: ph, fill: C.error, opacity: 0.1 }));
+    svg.appendChild(se('line', { x1: xcp, x2: xcp, y1: pad.t, y2: pad.t + ph, stroke: C.error, 'stroke-width': 2.2, 'stroke-dasharray': '5,3' }));
+    svg.appendChild(se('text', { x: xcp + 8, y: pad.t + 18, fill: C.error, 'font-size': 12, 'font-weight': '700' }, '⚡ 8月11日后：高峰会员骤降 -18%！'));
+  }
+
+  const mk = (rows, col, dash, w) => {
+    const d = rows.map((r, i) => `${i ? 'L' : 'M'}${xD(r[0]).toFixed(1)},${yOf(r[1]).toFixed(1)}`).join(' ');
+    svg.appendChild(se('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': dash }));
+  };
+  mk(DRIFT_CAS, C.c2, '5,4', 2.2);
+  mk(DRIFT_PEAK, C.c4, '', 3.0);
+
+  svg.appendChild(se('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c4 }));
+  svg.appendChild(se('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '工作日早晚高峰 · 办卡会员'));
+  svg.appendChild(se('rect', { x: pad.l + 205, y: 4, width: 10, height: 10, rx: 2, fill: C.c2 }));
+  svg.appendChild(se('text', { x: pad.l + 219, y: 13, fill: C.fg, 'font-size': 12 }, '临时游客（对照组：风平浪静）'));
+
+  document.getElementById('s4-reveal-btn').textContent = ST.s4Revealed ? '✓ 已锁定 2012-08-11（再点重置）' : '🔍 点击揭晓破案时刻';
+}
+
+// ==================== SLIDE 5 SANDY VS NORMAL ====================
+function renderS5() {
+  const C = P();
+  const rows = ST.s5Mode === 'sandy' ? SANDY : NORMAL;
+  const maxY = ST.s5Mode === 'sandy' ? 560 : 650;
+  document.getElementById('s5-label').textContent = ST.s5Mode === 'sandy'
+    ? '🌀 飓风桑迪来袭（2012-10-27 ~ 11-01）：中间连续 36 小时停运断档'
+    : '☀️ 平时正常秋日（2012-10-08 ~ 10-10）：蓝色预测带紧凑精准';
+  document.getElementById('s5-explain').innerHTML = ST.s5Mode === 'sandy'
+    ? '<strong style="color:var(--error)">看红色空白带和右侧变宽的蓝色阴影：</strong>10月29日凌晨起城市停运整整 36 小时；30 日下午刚恢复时，系统觉察仍处于强风暴余波，<strong>主动把不确定范围拉宽</strong>，绝不拍胸脯乱保证！'
+    : '<strong style="color:var(--chart-1)">对比平时好天气：</strong>蓝色阴影带紧紧贴着中间的预测曲线，说明模型对规律作息很有把握，只需要很小的安全缓冲。';
+
+  const svg = mkSvg(document.getElementById('chart-s5'), 760, 235);
+  const pad = { l: 48, r: 16, t: 24, b: 32 }, pw = 696, ph = 179;
+  const xOf = i => pad.l + (i / (rows.length - 1)) * pw;
+  const yOf = v => pad.t + ph * (1 - v / maxY);
+
+  [0, Math.round(maxY / 3), Math.round((maxY * 2) / 3), maxY].forEach(yv => {
+    const y = yOf(yv);
+    svg.appendChild(se('line', { x1: pad.l, x2: 744, y1: y, y2: y, stroke: C.cBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+    svg.appendChild(se('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+  });
+
+  // Gap shading
+  const sw = pw / (rows.length - 1);
+  let gS = null;
+  rows.forEach((r, i) => {
+    if (r[1] === 0 && gS === null) gS = i;
+    if ((r[1] === 1 || i === rows.length - 1) && gS !== null) {
+      const gE = r[1] === 0 ? i : i - 1;
+      const gx = xOf(gS) - sw / 2, gw = xOf(gE) - xOf(gS) + sw;
+      svg.appendChild(se('rect', { x: gx, y: pad.t, width: gw, height: ph, fill: C.error, opacity: 0.16 }));
+      svg.appendChild(se('text', { x: gx + gw / 2, y: pad.t + ph / 2, 'text-anchor': 'middle', fill: C.error, 'font-size': 12, 'font-weight': '700' }, '🌀 飓风停运 36 小时'));
+      gS = null;
+    }
+  });
+
+  // Contiguous segments
+  const segs = []; let cur = [];
+  rows.forEach((r, i) => { if (r[1] === 1) cur.push([i, r]); else if (cur.length) { segs.push(cur); cur = []; } });
+  if (cur.length) segs.push(cur);
+
+  segs.forEach(seg => {
+    const up = seg.map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[4]).toFixed(1)}`);
+    const lo = seg.slice().reverse().map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[3]).toFixed(1)}`);
+    svg.appendChild(se('polygon', { points: up.concat(lo).join(' '), fill: C.c1, opacity: 0.25 }));
+    svg.appendChild(se('path', { d: seg.map(([i, r], k) => `${k ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[2]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c1, 'stroke-width': 2.6 }));
+  });
+
+  rows.forEach((r, i) => {
+    if (i % 5 === 0 || i === rows.length - 1) svg.appendChild(se('text', { x: xOf(i), y: 225, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, r[0]));
+  });
+  svg.appendChild(se('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+  svg.appendChild(se('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '最可能租车量'));
+  svg.appendChild(se('rect', { x: pad.l + 125, y: 4, width: 10, height: 10, rx: 2, fill: C.c1, opacity: 0.28 }));
+  svg.appendChild(se('text', { x: pad.l + 139, y: 13, fill: C.fg, 'font-size': 12 }, '90% 靠谱安全范围（越宽代表系统越谨慎）'));
+}
+
+// ==================== SLIDE 6 BOSS SIMULATOR ====================
+function normInv(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if (p > 0.97575) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+const BOSS_DAYS = Array.from({ length: 100 }, (_, i) => Math.max(0, Math.exp(Math.log(381) + normInv((i + 0.5) / 100) * 0.24) - 1));
+
+function renderBossGame() {
+  const d = ST.bossD;
+  document.getElementById('boss-d-txt').textContent = `${d} 辆`;
+  document.getElementById('boss-slider').value = String(d);
+
+  let okDays = 0, overCost = 0, underCost = 0;
+  const grid = document.getElementById('boss-grid');
+  const html = [];
+  BOSS_DAYS.forEach(y => {
+    const ok = d >= y;
+    if (ok) { okDays++; overCost += (d - y) * 1; }
+    else { underCost += (y - d) * 3; }
+    html.push(`<div class="sim-dot" title="当天实际需求 ${Math.round(y)} 辆" style="background:${ok ? 'var(--chart-1)' : 'var(--error)'}; opacity:${ok ? 0.82 : 0.92}"></div>`);
+  });
+  grid.innerHTML = html.join('');
+  overCost /= 100; underCost /= 100;
+  const tot = overCost + underCost;
+
+  document.getElementById('boss-rate-txt').textContent = `${okDays} 天够用 · ${100 - okDays} 天缺车`;
+  document.getElementById('boss-cost').textContent = `${tot.toFixed(1)} 元`;
+  document.getElementById('boss-over').textContent = `${overCost.toFixed(1)} 元`;
+  document.getElementById('boss-under').textContent = `${underCost.toFixed(1)} 元`;
+
+  const verd = document.getElementById('boss-verdict');
+  if (Math.abs(d - 449) <= 10) {
+    verd.className = 'p-2.5 rounded-lg text-xs font-medium tint-green';
+    verd.textContent = '🎉 黄金平衡点！车既不会闲太多，又把高昂的缺车损失压到了最低！';
+  } else if (d < 439) {
+    verd.className = 'p-2.5 rounded-lg text-xs font-medium tint-red';
+    verd.textContent = `⚠️ 派得太保守了！缺车天数偏多（${100 - okDays} 天），3 倍缺车惩罚把账单拉高了！试着往右拉一点。`;
+  } else {
+    verd.className = 'p-2.5 rounded-lg text-xs font-medium tint-amber';
+    verd.textContent = '💸 派得稍微太多啦，虽然很少缺车，但空车闲置费开始超标，往左收一点更划算。';
+  }
+}
+
+// ==================== NAVIGATION & TOGGLES ====================
+const slides = document.querySelectorAll('.slide');
+const dotsBox = document.getElementById('dots');
+
+function renderDots() {
+  dotsBox.innerHTML = Array.from({ length: ST.total }, (_, i) =>
+    `<button class="dot-nav border-0 cursor-pointer" data-i="${i}" data-active="${i === ST.slide}" aria-label="第${i + 1}幕"></button>`
+  ).join('');
+  dotsBox.querySelectorAll('button').forEach(b => b.addEventListener('click', () => goSlide(Number(b.dataset.i))));
+}
+
+function goSlide(idx) {
+  ST.slide = Math.max(0, Math.min(ST.total - 1, idx));
+  slides.forEach((s, i) => s.classList.toggle('active', i === ST.slide));
+  document.getElementById('btn-prev').disabled = ST.slide === 0;
+  document.getElementById('btn-prev').style.opacity = ST.slide === 0 ? '0.45' : '1';
+  document.getElementById('btn-next').textContent = ST.slide === ST.total - 1 ? '已到最后一幕 ✓' : '下一幕 →';
+  renderDots();
+  if (!ST.scrollAll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.getElementById('btn-prev').addEventListener('click', () => goSlide(ST.slide - 1));
+document.getElementById('btn-next').addEventListener('click', () => goSlide(ST.slide + 1));
+document.getElementById('restart-btn').addEventListener('click', () => goSlide(0));
+
+window.addEventListener('keydown', e => {
+  if (ST.scrollAll || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') goSlide(ST.slide + 1);
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') goSlide(ST.slide - 1);
+});
+
+// Top toolbar buttons
+const btnNotes = document.getElementById('toggle-notes');
+btnNotes.addEventListener('click', () => {
+  ST.notes = !ST.notes;
+  btnNotes.dataset.active = String(ST.notes);
+  btnNotes.textContent = ST.notes ? '🎤 口播提词：开' : '🎤 口播提词：关';
+  document.querySelectorAll('.presenter-note').forEach(el => el.classList.toggle('hidden', !ST.notes));
+});
+
+const btnJargon = document.getElementById('toggle-jargon');
+btnJargon.addEventListener('click', () => {
+  ST.jargon = !ST.jargon;
+  btnJargon.dataset.active = String(ST.jargon);
+  btnJargon.textContent = ST.jargon ? '🔬 术语对照：开' : '🔬 术语对照：关';
+  document.querySelectorAll('.jargon-note').forEach(el => el.classList.toggle('hidden', !ST.jargon));
+});
+
+const btnMode = document.getElementById('toggle-mode');
+btnMode.addEventListener('click', () => {
+  ST.scrollAll = !ST.scrollAll;
+  btnMode.dataset.active = String(ST.scrollAll);
+  btnMode.textContent = ST.scrollAll ? '🎬 幻灯片模式' : '📄 长页浏览';
+  document.body.classList.toggle('scroll-all', ST.scrollAll);
+});
+
+// Slide-specific controls
+document.getElementById('s1-toggle').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ST.s1Mode = b.dataset.val;
+  document.querySelectorAll('#s1-toggle button').forEach(x => x.dataset.active = String(x === b));
+  renderS1();
+});
+document.getElementById('leak-btn').addEventListener('click', () => { ST.leakOn = !ST.leakOn; renderS2Leak(); });
+document.getElementById('s4-reveal-btn').addEventListener('click', () => { ST.s4Revealed = !ST.s4Revealed; renderS4(); });
+document.getElementById('s5-switch').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ST.s5Mode = b.dataset.val;
+  document.querySelectorAll('#s5-switch button').forEach(x => x.dataset.active = String(x === b));
+  renderS5();
+});
+document.getElementById('boss-slider').addEventListener('input', e => { ST.bossD = Number(e.target.value); renderBossGame(); });
+document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => { ST.bossD = Number(b.dataset.d); renderBossGame(); }));
+
+function renderAll() {
+  renderS1();
+  renderS2Leak();
+  renderS3();
+  renderS4();
+  renderS5();
+  renderBossGame();
+  renderDots();
+}
+window.addEventListener('themechange', renderAll);
+renderAll();
+goSlide(0);
+</script>
+<div style="max-width:72rem;margin:0 auto 2.5rem;padding:0 1.5rem;font-size:12px;color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;"><span>存档版本切换：</span><a href="./index.html" style="color:var(--link);text-decoration:none;">苹果官网风宣传页</a> · <a href="./story-deck.html" style="color:var(--link);text-decoration:none;">7 幕大白话演示版</a> · <a href="./monograph.html" style="color:var(--link);text-decoration:none;">杂志叙事长文版</a> · <a href="./dashboard.html" style="color:var(--link);text-decoration:none;">Q1–Q5 全指标仪表盘</a></div>
+</body>
+</html>

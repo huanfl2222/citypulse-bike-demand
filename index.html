@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CityPulse AI · 读懂一座城市的骑行脉搏</title>
+  <link rel="stylesheet" href="./assets/theme-and-utils.css" />
+  <script src="./assets/theme-toggle.js" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .num {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .apple-nav {
+      background: color-mix(in srgb, var(--background) 78%, transparent);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    .apple-h1 {
+      font-size: clamp(2.15rem, 6vw, 4.4rem);
+      line-height: 1.08;
+      letter-spacing: -0.038em;
+      font-weight: 700;
+    }
+    .apple-h2 {
+      font-size: clamp(1.75rem, 4.4vw, 3.1rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+    }
+    .apple-stat {
+      font-size: clamp(2.2rem, 5vw, 3.6rem);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      font-weight: 700;
+    }
+    .grad-accent {
+      background: linear-gradient(120deg, var(--chart-1), var(--chart-5), var(--chart-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .grad-warm {
+      background: linear-gradient(120deg, var(--chart-3), var(--error));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .grad-green {
+      background: linear-gradient(120deg, var(--chart-2), var(--chart-6));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .bento {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      overflow: hidden;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease;
+    }
+    .bento:hover {
+      border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+    }
+    .bento-soft {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+    }
+    .apple-pill {
+      border-radius: 9999px;
+      transition: transform 160ms ease, background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .apple-pill:active { transform: scale(0.97); }
+    .apple-pill[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .apple-seg-bar {
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      border-radius: 9999px;
+      padding: 4px;
+      display: inline-flex;
+      gap: 4px;
+    }
+    /* iOS-style switch */
+    .ios-switch {
+      width: 52px;
+      height: 30px;
+      border-radius: 9999px;
+      background: var(--border);
+      position: relative;
+      transition: background-color 200ms ease;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+      shrink: 0;
+    }
+    .ios-switch[aria-checked="true"] {
+      background: var(--error);
+    }
+    .ios-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: var(--card);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .ios-switch[aria-checked="true"]::after {
+      transform: translateX(22px);
+    }
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1), transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .stage-frame {
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      background: color-mix(in srgb, var(--content) 82%, var(--background));
+      border: 1px solid var(--card-border);
+    }
+    .art-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+    }
+    .sim-dot {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      transition: background-color 120ms ease;
+    }
+    section[id] { scroll-margin-top: 64px; }
+    .no-scrollbar::-webkit-scrollbar { height: 0; }
+    svg text { user-select: none; }
+    details summary { list-style: none; }
+    details summary::-webkit-details-marker { display: none; }
+    details[open] .chev { transform: rotate(180deg); }
+    .chev { transition: transform 180ms ease; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)]">
+<!-- build:verified -->
+
+<!-- Translucent Apple Product Sub-Navigation -->
+<header class="sticky top-0 z-50 apple-nav border-b border-[var(--card-border)]">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-3">
+    <a href="#hero" class="text-sm font-bold tracking-tight text-[var(--foreground)] no-underline shrink-0">
+      CityPulse <span class="text-[var(--muted-foreground)] font-normal">AI</span>
+    </a>
+    <nav class="hidden md:flex items-center gap-5 text-xs text-[var(--muted-foreground)]">
+      <a href="#highlights" class="hover:text-[var(--foreground)] transition no-underline text-inherit">亮点</a>
+      <a href="#audit" class="hover:text-[var(--foreground)] transition no-underline text-inherit">数据排雷</a>
+      <a href="#ensemble" class="hover:text-[var(--foreground)] transition no-underline text-inherit">七核专家</a>
+      <a href="#detective" class="hover:text-[var(--foreground)] transition no-underline text-inherit">八月侦探</a>
+      <a href="#storm" class="hover:text-[var(--foreground)] transition no-underline text-inherit">飓风预警</a>
+      <a href="#dispatch" class="hover:text-[var(--foreground)] transition no-underline text-inherit">省钱调度</a>
+    </nav>
+    <div class="flex items-center gap-1.5 text-xs shrink-0">
+      <button id="btn-script" data-active="false" class="apple-pill px-2.5 py-1 border border-[var(--border)] bg-[var(--card)] cursor-pointer text-[var(--foreground)]">🎤 提词</button>
+      <button id="btn-jargon" data-active="false" class="apple-pill px-2.5 py-1 border border-[var(--border)] bg-[var(--card)] cursor-pointer text-[var(--foreground)]">🔬 术语</button>
+      <a href="#dispatch" class="apple-pill px-3 py-1 font-semibold no-underline" style="background: var(--primary); color: var(--primary-foreground)">玩一把调度</a>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 sm:px-6">
+
+  <!-- ==================== ACT I: CINEMATIC KEYNOTE HERO ==================== -->
+  <section id="hero" class="pt-14 sm:pt-20 pb-12 sm:pb-16 text-center space-y-6">
+    <div class="reveal in space-y-4">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+        <span class="w-1.5 h-1.5 rounded-full" style="background: var(--chart-1)"></span>
+        <span>北方工业大学 · 机器学习期末成果展 · 给所有人听懂的 AI 故事</span>
+      </div>
+      <h1 class="apple-h1 max-w-4xl mx-auto">
+        提前三个月。<br/>
+        <span class="grad-accent">听见整座城市的骑行心跳。</span>
+      </h1>
+      <p class="text-sm sm:text-lg text-[var(--muted-foreground)] max-w-2xl mx-auto leading-relaxed">
+        早高峰地铁口一车难求，台风天满街空车无人问津。我们让电脑看懂天气、日历与城市作息，提前算准未来 <strong class="text-[var(--foreground)] num">2,168</strong> 小时的用车需求，并在飓风来袭时主动预警、帮调度直省 <strong class="text-[var(--foreground)] num">34.5%</strong> 成本。
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <a href="#audit" class="apple-pill px-6 py-2.5 text-sm font-semibold no-underline" style="background: var(--primary); color: var(--primary-foreground)">开启探索之旅</a>
+        <a href="#dispatch" class="apple-pill px-5 py-2.5 text-sm font-semibold no-underline text-[var(--foreground)] border border-[var(--border)] bg-[var(--card)]">直接体验「单车老板算账」 ›</a>
+      </div>
+    </div>
+
+    <!-- Full-Width 60fps Titanium CityPulse Stage -->
+    <div class="reveal in pt-4">
+      <div class="bento p-3 sm:p-4">
+        <div class="stage-frame">
+          <canvas id="canvas-hero" class="w-full block" style="height: 360px;"></canvas>
+          <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 max-w-full px-2">
+            <div id="hero-mode" class="apple-seg-bar shadow-lg">
+              <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-transparent cursor-pointer" data-val="both" data-active="true">双脉搏交叠</button>
+              <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-transparent cursor-pointer" data-val="wd" data-active="false">💼 工作日双峰</button>
+              <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-transparent cursor-pointer" data-val="wk" data-active="false">🌳 周末休闲</button>
+            </div>
+          </div>
+          <div class="absolute top-3.5 left-4 right-4 flex flex-wrap justify-between gap-2 text-xs pointer-events-none">
+            <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-medium">实时数据波纹 · 15,211 小时真实骑行记录</span>
+            <span id="hero-caption" class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] num">早 8:00 (338辆) · 晚 17:00 (377辆) · 周末 13:00 (273辆)</span>
+          </div>
+        </div>
+      </div>
+      <div class="script-cue hidden mt-3 text-left p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+        <strong class="text-[var(--foreground)]">🎤 开场话术：</strong>「大家好！今天不讲复杂公式，我想把我们的机器学习大作业当成一个“城市单车智能管家”产品讲给大家听。你看眼前这条发光的波形，它不是特效，而是真实城市里 15,000 多个小时的骑行脉搏——蓝色是打工人早八晚五的两座高峰，橙色是周末大家睡醒后的午后慢节奏。」
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ACT II: FOUR KEYNOTE NUMBERS ==================== -->
+  <section id="highlights" class="py-14 sm:py-20 border-t border-[var(--card-border)]">
+    <div class="reveal text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+      <div class="text-xs font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">一目了然</div>
+      <h2 class="apple-h2 mt-2">四个数字。<span class="text-[var(--muted-foreground)]">看懂全部硬实力。</span></h2>
+    </div>
+    <div class="reveal grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div class="bento p-6 text-center space-y-2">
+        <div class="apple-stat num grad-accent">80%+</div>
+        <div class="text-sm font-bold">预测误差大幅压缩</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">从笨直线一路进化到 7 模型专家团<span class="jargon hidden">（RMSLE 1.31 → 0.25）</span></p>
+      </div>
+      <div class="bento p-6 text-center space-y-2">
+        <div class="apple-stat num grad-warm">7 类</div>
+        <div class="text-sm font-bold">隐形数据暗雷排空</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">揪出 14 倍翻车的作弊列与错乱气温</p>
+      </div>
+      <div class="bento p-6 text-center space-y-2">
+        <div class="apple-stat num" style="color: var(--error)">8月11日</div>
+        <div class="text-sm font-bold">凭空锁定业务突变</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">没问任何人，精准抓出高峰会员骤降 18%</p>
+      </div>
+      <div class="bento p-6 text-center space-y-2">
+        <div class="apple-stat num grad-green">-34.5%</div>
+        <div class="text-sm font-bold">真实调度成本直降</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">9 月实测每小时损失从 51.24 降至 33.59 元</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== ACT III: APPLE BENTO GRID — DATA AUDIT ==================== -->
+  <section id="audit" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal max-w-3xl space-y-3">
+      <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--chart-1)">第一步 · 数据排雷</div>
+      <h2 class="apple-h2">再聪明的 AI，也怕脏数据。<br/><span class="text-[var(--muted-foreground)]">开工前，先做一场彻底体检。</span></h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        真实系统导出的表格表面上“一个空格都没有”，却悄悄埋了 7 颗雷。如果不先挑出来，模型学得再久也会南辕北辙。
+      </p>
+    </div>
+
+    <!-- Asymmetric Apple Bento Grid -->
+    <div class="reveal grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Bento 1: Optical Data Prism Canvas (7 cols) -->
+      <div class="lg:col-span-7 bento p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-semibold" style="color: var(--chart-1)">数据提纯棱镜</div>
+            <h3 class="text-lg sm:text-xl font-bold mt-0.5">杂乱原始表 → 15,211 条纯净时间轴</h3>
+          </div>
+          <span class="text-xs num px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--card-border)] text-[var(--muted-foreground)]">15,333 → 15,211 行</span>
+        </div>
+        <div class="stage-frame">
+          <canvas id="canvas-prism" class="w-full block" style="height: 220px;"></canvas>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">
+          左端涌入的红橙噪点（放大 41 倍的气温、重复记账、0% 雨天湿度、卡死体感温度）经过无泄露清洗规则折射，在右端化作整齐纯净的城市信号流。
+        </p>
+      </div>
+
+      <!-- Bento 2: Interactive Leakage iOS Toggle Tile (5 cols) -->
+      <div class="lg:col-span-5 bento p-5 sm:p-6 flex flex-col justify-between gap-4" id="apple-leak-card">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold" style="color: var(--error)">最致命的“作弊外挂”</div>
+            <h3 class="text-lg sm:text-xl font-bold mt-0.5">站点负载列泄露实验</h3>
+          </div>
+          <button id="ios-leak-toggle" class="ios-switch" role="switch" aria-checked="false" aria-label="切换作弊外挂"></button>
+        </div>
+
+        <p id="apple-leak-story" class="text-xs sm:text-sm text-[var(--muted-foreground)] m-0">
+          表格里藏了一列 <span class="num text-[var(--foreground)]">station_load</span>，在过去数据里和真实租车量 <strong>99.6% 重合</strong>，但预测未来时它全是空白（-1）。拨动右上角开关，亲眼看偷懒不删它的后果：
+        </p>
+
+        <div class="space-y-3">
+          <div class="bento-soft p-3.5 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">平时模拟考成绩</span>
+              <strong id="ap-exam-val" class="num">误差 0.35（扎实）</strong>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-[var(--card)] overflow-hidden">
+              <div id="ap-exam-bar" class="h-full rounded-full transition-all duration-300" style="width: 14%; background: var(--chart-1)"></div>
+            </div>
+          </div>
+          <div class="bento-soft p-3.5 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">真正上岗预测未来</span>
+              <strong id="ap-real-val" class="num" style="color: var(--success)">误差 0.33（稳健）</strong>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-[var(--card)] overflow-hidden">
+              <div id="ap-real-bar" class="h-full rounded-full transition-all duration-300" style="width: 13%; background: var(--success)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ap-leak-badge" class="text-xs font-medium px-3 py-2 rounded-xl bg-[var(--content)] text-[var(--muted-foreground)]">
+          ✅ 当前状态：已剔除作弊列，靠天气与日历真本事预测。
+        </div>
+      </div>
+
+      <!-- 3 Clean Bottom Mini-Bento Cards -->
+      <div class="lg:col-span-4 bento p-5 space-y-2">
+        <div class="text-2xl font-bold num" style="color: var(--warning)">×41 倍</div>
+        <div class="text-sm font-bold">6 天高温忘了换算单位</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">2011 年 5 月底连续 144 小时把 30°C 记成了 1200°C 的量级，统一除以 41 精准还原。</p>
+      </div>
+      <div class="lg:col-span-4 bento p-5 space-y-2">
+        <div class="text-2xl font-bold num" style="color: var(--chart-1)">122 条</div>
+        <div class="text-sm font-bold">重复记账与乱序时间</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">同一个小时重复抄了两遍，整张表日期也被打乱。去重并按时间重排，确保因果不颠倒。</p>
+      </div>
+      <div class="lg:col-span-4 bento p-5 space-y-2">
+        <div class="text-2xl font-bold num" style="color: var(--chart-5)">22h + 24h</div>
+        <div class="text-sm font-bold">雨天 0% 湿度 &amp; 盛夏体感“结冰”</div>
+        <p class="text-xs text-[var(--muted-foreground)] m-0">修复传感器卡死，且仅用更早历史拟合回归参数<span class="jargon hidden">（≤2012-02-29）</span>；对测试集温和存疑日克制保留。</p>
+      </div>
+    </div>
+
+    <div class="script-cue hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+      <strong class="text-[var(--foreground)]">🎤 这一幕怎么讲：</strong>「做 AI 最怕“垃圾进、垃圾出”。大家看右边这个开关——原始数据里藏了一个“作弊列”，在历史表里简直就是标准答案，可在未来表里全是空的。现场拨一下开关就能看到，偷懒用它平时像学霸，一上岗误差瞬间暴涨 14 倍！我们把 7 类暗雷全排干净才开始建模。」
+    </div>
+  </section>
+
+  <!-- ==================== ACT IV: APPLE SILICON 7-CORE ENSEMBLE ==================== -->
+  <section id="ensemble" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal text-center max-w-3xl mx-auto space-y-3">
+      <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--chart-5)">第二步 · 智慧升级</div>
+      <h2 class="apple-h2">不信单一偏见。<br/><span class="grad-accent">七位专家，一颗核心。</span></h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        就像看大病要多学科会诊，我们没有只押宝一个算法，而是让模型先学会“认钟表”、再经历严苛的“3 个月盲考”，最终集结 7 个不同流派协同预测。
+      </p>
+    </div>
+
+    <!-- Apple Silicon Spotlight Container -->
+    <div class="reveal bento p-5 sm:p-8 space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <!-- Visual Core (Nano Banana slot OR 60fps glowing 7-Core Silicon Canvas) -->
+        <div class="lg:col-span-6">
+          <div class="stage-frame" id="core-visual-slot">
+            <img id="img-core-render" src="data:image/webp;base64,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" alt="Stage-1 + 7模型协同核心概念图" class="art-img" style="height: 310px;" />
+            <canvas id="canvas-core" class="w-full block hidden" style="height: 310px;"></canvas>
+            <div class="absolute top-3 right-3 z-10">
+              <div id="core-view-sw" class="apple-seg-bar shadow-md">
+                <button class="apple-pill px-2.5 py-1 text-xs font-semibold border border-transparent cursor-pointer" data-val="img" data-active="true">概念渲染</button>
+                <button class="apple-pill px-2.5 py-1 text-xs font-semibold border border-transparent cursor-pointer" data-val="live" data-active="false">动态拓扑</button>
+              </div>
+            </div>
+            <div class="absolute bottom-3 left-3 right-3 flex justify-between text-xs pointer-events-none">
+              <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] font-medium">1 骨架 + 7 专家协同核心</span>
+              <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] num">90 维城市线索</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive 3-Step Apple Tab Narrative -->
+        <div class="lg:col-span-6 space-y-4">
+          <div id="ens-tabs" class="flex flex-wrap gap-1.5">
+            <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-val="0" data-active="true">① 教电脑认钟表</button>
+            <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-val="1" data-active="false">② 遮住未来盲考</button>
+            <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer" data-val="2" data-active="false">③ 七位专家联手</button>
+          </div>
+
+          <div id="ens-story-box" class="bento-soft p-5 space-y-2.5 min-h-[146px]"></div>
+
+          <!-- Compact 4-generation accuracy progress -->
+          <div class="space-y-2 pt-1">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">四代进化：预测犯错程度一路直降（越短越准）</div>
+            <div id="ens-bars" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="script-cue hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+      <strong class="text-[var(--foreground)]">🎤 这一幕怎么讲：</strong>「这里可以点上面三个小标签一步步讲：第一，人知道晚上 23 点离凌晨 0 点只隔一小时，但电脑傻傻地当数字算会觉得它俩最远，教它“认钟表”误差就砍掉一半；第二，考试绝不随机抽题偷看明天，必须遮住未来 3 个月盲考；第三，请来 7 位各有所长的“专家”联合投票，误差从 1.31 压到 0.33，9 月更是达到 0.25！」
+    </div>
+  </section>
+
+  <!-- ==================== ACT V: AUGUST 11 DETECTIVE ==================== -->
+  <section id="detective" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal text-center max-w-3xl mx-auto space-y-3">
+      <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--error)">第三步 · 数据大侦探</div>
+      <h2 class="apple-h2">一个藏在夏天里的秘密。<br/><span class="text-[var(--muted-foreground)]">只看数据，精准破案。</span></h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        出题人只留下一句谜面：“会员业务在夏天后期调整过一次，但不告诉你哪天、多大影响。”我们让模型当起“测谎仪”，对比 6–9 月的真实客流与历史预期。
+      </p>
+    </div>
+
+    <div class="reveal bento p-5 sm:p-8 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold">2012 年夏天“测谎仪”记录（真实 vs 历史预期）</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">绿虚线是临时游客，红实线是工作日早晚高峰办卡会员</p>
+        </div>
+        <button id="ap-detective-btn" class="apple-pill px-4 py-2 text-xs font-bold cursor-pointer border-0" style="background: var(--primary); color: var(--primary-foreground)">
+          🔍 启动侦探透视
+        </button>
+      </div>
+
+      <div id="chart-ap-drift" class="w-full overflow-x-auto"></div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+        <div class="bento-soft p-4 space-y-1">
+          <div class="text-[var(--muted-foreground)]">破案时间点</div>
+          <div class="text-lg font-bold num" style="color: var(--error)">2012 年 8 月 11 日</div>
+          <p class="text-[var(--muted-foreground)] m-0">不偷看 9 月数据同样锁定这一天（高峰最早在 8 月 10 日拐头）<span class="jargon hidden"> · CUSUM/SSE R²=0.375</span></p>
+        </div>
+        <div class="bento-soft p-4 space-y-1">
+          <div class="text-[var(--muted-foreground)]">受影响人群</div>
+          <div class="text-lg font-bold" style="color: var(--chart-4)">仅会员下降 · 游客无碍</div>
+          <p class="text-[var(--muted-foreground)] m-0">工作日早晚高峰会员骤降 <strong class="num text-[var(--foreground)]">-18%</strong>，同期游客骑行稳如泰山</p>
+        </div>
+        <div class="bento-soft p-4 space-y-1">
+          <div class="text-[var(--muted-foreground)]">模型打上“新常态补丁”</div>
+          <div class="text-lg font-bold" style="color: var(--success)">9 月误差继续下降</div>
+          <p class="text-[var(--muted-foreground)] m-0">告诉专家团 8 月 11 日后的变化，9 月整月预测立见改善<span class="jargon hidden">（0.2559 → 0.2532）</span></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="script-cue hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+      <strong class="text-[var(--foreground)]">🎤 这一幕怎么讲：</strong>「这是全场最像推理剧的一幕。点一下“启动侦探透视”——你看绿线代表的游客整个夏天稳稳当当，可红线代表的上班族会员，一过 8 月 11 日就像踩空台阶一样突然掉了近 18%！没问运营方一个字，数据自己把秘密抖了出来。」
+    </div>
+  </section>
+
+  <!-- ==================== ACT VI: HURRICANE SANDY & HUMILITY ==================== -->
+  <section id="storm" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal max-w-3xl space-y-3">
+      <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--chart-6)">第四步 · 敬畏极端天气</div>
+      <h2 class="apple-h2">直面飓风桑迪。<br/><span class="text-[var(--muted-foreground)]">懂得坦白不确定，才是真可靠。</span></h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        好天气谁都能猜个八九不离十。2012 年 10 月底，百年一遇的<strong>飓风桑迪</strong>席卷城市，单车系统连续 36 小时空白断档——我们的系统不会装懂，而是给出靠谱范围并拉响预警。
+      </p>
+    </div>
+
+    <div class="reveal bento p-5 sm:p-8 space-y-5">
+      <!-- Atmospheric Storm Header Strip (Canvas) -->
+      <div class="stage-frame">
+        <canvas id="canvas-storm-banner" class="w-full block" style="height: 150px;"></canvas>
+        <div class="absolute inset-0 p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+          <div class="max-w-lg px-3.5 py-2.5 rounded-2xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="text-xs font-bold" style="color: var(--warning)">极端风暴防御机制 · 90% 靠谱安全范围</div>
+            <div class="text-xs text-[var(--muted-foreground)] mt-0.5">两年历史里特大暴风雨仅 3 小时；遇未见风暴自动拉宽下界风险带并提示人工接管</div>
+          </div>
+          <div id="ap-storm-sw" class="apple-seg-bar shadow-md">
+            <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-transparent cursor-pointer" data-val="sandy" data-active="true">🌀 飓风桑迪现场</button>
+            <button class="apple-pill px-3.5 py-1.5 text-xs font-semibold border border-transparent cursor-pointer" data-val="normal" data-active="false">☀️ 晴朗秋日对比</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="chart-ap-storm" class="w-full overflow-x-auto"></div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="bento-soft p-4 space-y-1">
+          <div class="font-bold text-sm" id="ap-storm-note-title">🌀 飓风来袭：安全带主动拉宽近一倍</div>
+          <p class="text-[var(--muted-foreground)] m-0" id="ap-storm-note-body">红色斜纹带是 10 月 29–30 日长达 36 小时的停运断档；风暴期间安全范围相对宽度从平时的 <strong class="num text-[var(--foreground)]">0.85</strong> 主动扩至 <strong class="num text-[var(--foreground)]">1.45</strong>，明确告知调度员“此时风险极大”。</p>
+        </div>
+        <div class="bento-soft p-4 space-y-1">
+          <div class="font-bold text-sm">🛡️ 诚实自查：不报喜不报忧</div>
+          <p class="text-[var(--muted-foreground)] m-0">我们如实向使用者交代边界：9 月单月区间命中率达 <strong class="num text-[var(--foreground)]">91.8%</strong>，但在 3 个月长周期里 7 月盛夏曾因低估使整体命中降到 <strong class="num text-[var(--foreground)]">85%</strong>；同时未来测试期没有真实答案，绝不夸口 100% 命中。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="script-cue hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+      <strong class="text-[var(--foreground)]">🎤 这一幕怎么讲：</strong>「大家可以对比切换一下“晴朗秋日”和“飓风桑迪”。好天气时蓝色范围带很窄，说明模型心里有底；但飓风一来，中间直接断电停运 36 小时，系统意识到历史里几乎没见过这么恶劣的天气，立刻把蓝色范围带拉宽，就像提醒你“大风天别全信导航，该切人工应急预案了”。」
+    </div>
+  </section>
+
+  <!-- ==================== ACT VII: INTERACTIVE BOSS DISPATCH STUDIO ==================== -->
+  <section id="dispatch" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal text-center max-w-3xl mx-auto space-y-3">
+      <div class="text-xs font-semibold uppercase tracking-widest" style="color: var(--success)">第五步 · 终极省钱账</div>
+      <h2 class="apple-h2">故意多备一点车。<br/><span class="grad-green">反而省下 34.5% 成本。</span></h2>
+      <p class="text-sm sm:text-base text-[var(--muted-foreground)]">
+        秘密藏在一笔简单的商业账里：<strong>多放 1 辆空车只亏 1 元，少 1 辆车让乘客跑空却亏 3 元。</strong>假设今晚高峰预计有 <span class="num text-[var(--foreground)] font-semibold">380</span> 人骑车，亲自拖动滑块，当一分钟单车老板！
+      </p>
+    </div>
+
+    <div class="reveal bento p-5 sm:p-8 space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left interactive control + 100 day mosaic -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="bento-soft p-5 space-y-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="text-sm font-bold">🚲 你决定派多少辆车？</span>
+              <span id="ap-boss-d" class="text-3xl font-bold num" style="color: var(--primary)">449 辆</span>
+            </div>
+            <input id="ap-boss-slider" type="range" min="280" max="540" step="1" value="449" class="w-full accent-[var(--primary)] cursor-pointer" />
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button class="ap-preset apple-pill px-3 py-1 text-xs border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-d="380">按预测直派 (380)</button>
+              <button class="ap-preset apple-pill px-3 py-1 text-xs border border-[var(--border)] bg-[var(--card)] cursor-pointer" data-d="456">拍脑袋 +20% (456)</button>
+              <button class="ap-preset apple-pill px-3 py-1 text-xs font-bold border border-[var(--border)] bg-[var(--card)] cursor-pointer" style="color: var(--success)" data-d="449">✨ AI 75% 最优法 (449)</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex flex-wrap justify-between text-xs text-[var(--muted-foreground)]">
+              <span>模拟 100 个晚高峰的客流起伏（每个小方格 = 1 天）</span>
+              <strong id="ap-boss-rate" class="text-[var(--foreground)]">75 天够用 · 25 天缺车</strong>
+            </div>
+            <div id="ap-boss-grid" class="grid gap-1.5" style="grid-template-columns: repeat(20, minmax(0, 1fr));"></div>
+            <div class="flex flex-wrap gap-4 text-xs text-[var(--muted-foreground)]">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background: var(--chart-1)"></span>够用（多 1 辆亏 1 元）</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background: var(--error)"></span>缺车流失！（少 1 辆亏 3 元）</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right live bill & real 9-month proof -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bento-soft p-5 space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">你的实时成本账单</div>
+            <div class="flex items-baseline justify-between">
+              <span class="text-xs text-[var(--muted-foreground)]">平均每小时总损失</span>
+              <span id="ap-boss-cost" class="text-3xl font-bold num" style="color: var(--success)">120.7 元</span>
+            </div>
+            <div class="space-y-1 text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--card-border)]">
+              <div class="flex justify-between"><span>空车闲置成本（1元/辆）</span><span id="ap-boss-over" class="num text-[var(--foreground)]"></span></div>
+              <div class="flex justify-between"><span>缺车流失惩罚（3元/辆）</span><span id="ap-boss-under" class="num" style="color: var(--error)"></span></div>
+            </div>
+            <div id="ap-boss-msg" class="text-xs font-medium p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]"></div>
+          </div>
+
+          <div class="p-5 rounded-2xl border border-[var(--border)] space-y-2" style="background: color-mix(in srgb, var(--success) 10%, var(--card))">
+            <div class="text-xs font-bold" style="color: var(--success)">真实 9 月全月验证结果</div>
+            <div class="flex items-baseline gap-2.5">
+              <span class="text-3xl font-bold num" style="color: var(--success)">33.59 元/h</span>
+              <span class="text-xs text-[var(--muted-foreground)]">直派为 <span class="num line-through">51.24</span> 元</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] m-0">
+              用 <strong>75% 够用概率</strong>（<span class="num">3÷(3+1)</span>）自动多备车，9 月直接降本 <strong>34.5%</strong>，7–9 月整体也比按预测直派省下 <strong>29.7%</strong>！<span class="jargon hidden">（报童模型 Q0.75 · LocSig75）</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="script-cue hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs sm:text-sm text-[var(--muted-foreground)]">
+      <strong class="text-[var(--foreground)]">🎤 这一幕怎么讲：</strong>「这部分最能让听众有参与感——可以让大家猜派多少辆最省钱！因为缺车比空车贵 3 倍，如果正好按预测的 380 辆去派，一半的日子都会出现红色缺车格，账单居高不下；而往右多备一点到 75% 够用线，总账单瞬间跌到最低点。这就是把算法真正算成省钱账！」
+    </div>
+  </section>
+
+  <!-- ==================== ACT VIII: CLOSING & APPLE TECH SPECS DRAWER ==================== -->
+  <section id="closing" class="py-14 sm:py-20 border-t border-[var(--card-border)] space-y-8">
+    <div class="reveal text-center max-w-3xl mx-auto space-y-4">
+      <h2 class="apple-h2">好技术，不止炫技。<br/><span class="text-[var(--muted-foreground)]">洗净数据、诚实盲考、洞察变化、落地省钱。</span></h2>
+      <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+        全项目经过两轮独立审阅与 11 项自我纠偏，单线程确定性运行逐字节复现；最终输出未来 3 个月 2,168 小时的预测、90% 安全区间与 Q75 调度方案，100% 通过校验。
+      </p>
+    </div>
+
+    <!-- Collapsible Apple-Style Tech Specs for Technical Listeners -->
+    <div class="reveal max-w-4xl mx-auto">
+      <details class="bento p-5 sm:p-6">
+        <summary class="flex items-center justify-between gap-3 cursor-pointer text-sm font-bold">
+          <span>⚙️ 专业听众专区：展开查看 Q1–Q5 完整硬核技术规格与验证指标</span>
+          <span class="chev text-sm text-[var(--muted-foreground)]">▾</span>
+        </summary>
+        <div class="mt-5 pt-4 border-t border-[var(--card-border)] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-[var(--muted-foreground)]">
+          <div class="bento-soft p-3.5 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Q1 数据审计 · 15,333 → 15,211 行</div>
+            <div>去重 122 行；temp&gt;1（原145/去重144h）÷41；剔除泄露列 station_load (r=0.9958, test=-1)；2011-03-10 22h hum=0 插值；atemp 冻结用 ≤2012-02-29 回归修复（测试 12-29 保守保留）。</div>
+          </div>
+          <div class="bento-soft p-3.5 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Q2 纯 NumPy 线性回归（2012-07~09）</div>
+            <div>数值 OLS cnt 1.3103 → log1p 1.0004 → One-Hot 0.6098 → 嵌套 α=1000 Ridge 0.6021；退火 GD 与闭式解参数相对误差 0.50%。</div>
+          </div>
+          <div class="bento-soft p-3.5 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Q3 前滚时序验证与四层消融</div>
+            <div>3 折 3 个月前滚（6,621 条次/5,133 独立时）：随机 5 折乐观偏差 +0.0214；90→87→73 维混合架构稳在 0.3352 / 0.3342 / 0.3347；7 模型超集 3 折均值 0.33358。</div>
+          </div>
+          <div class="bento-soft p-3.5 space-y-1">
+            <div class="font-bold text-[var(--foreground)]">Q4 纯样本外变点与目标分解</div>
+            <div>训 ≤05-31、6 月起零重叠监测，双窗一致检出 08-11（高峰 08-10，-17.99%）；9 月受控开漂移 0.25590 → 0.25322；证伪 φ(u,v) 凸性假证明（反例 2.0 vs 1.6458）；K=3 按天 5 折 OOF CV 0.36233。</div>
+          </div>
+          <div class="bento-soft p-3.5 space-y-1 sm:col-span-2">
+            <div class="font-bold text-[var(--foreground)]">Q5 局部尺度 CQR + OOD + 报童 Q75 &amp; 复现环境</div>
+            <div>9 月固定/重训覆盖 91.81% / 95.83%；7–9 月 84.96% / 85.60%（分段归因：变点前 75.91%，变点后 92.24%）；桑迪 17/36h 触发 OOD；LocSig75 9 月重训成本 33.59（降本 34.46%，7–9 月独立分位数树 45.07 更低）。环境：Python 3.12.2 / LightGBM 4.7.0 / SEED=42 / N_JOBS=1 SHA-256 逐字节一致。</div>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <footer class="pt-6 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <span>CityPulse AI · 基于原项目真实产出物构建，原项目目录零改动</span>
+      <span class="num">submission.csv &amp; submission_q5.csv · 2,168 行 · 0 缺失 · 单调性 100%</span>
+    </footer>
+  </section>
+
+</main>
+
+<script>
+// ==================== REAL PROJECT DATA ====================
+const WD = [26.6,12.4,6.4,3.8,4.0,17.8,74.4,208.0,337.6,172.4,98.6,114.4,145.0,142.5,131.3,142.7,210.3,377.1,357.8,252.9,185.1,138.8,103.3,65.0];
+const WK = [65.8,51.4,40.0,20.1,6.0,6.4,13.6,30.8,75.6,124.5,188.0,229.9,269.4,272.6,266.1,263.1,259.4,240.1,211.8,177.4,132.0,107.7,88.7,64.4];
+
+const DRIFT_PEAK = [["06-05",-0.034],["06-11",0.176],["06-15",0.149],["06-21",0.093],["06-27",0.063],["07-03",0.018],["07-10",0.077],["07-16",0.182],["07-20",0.187],["07-26",0.226],["08-01",0.24],["08-07",0.269],["08-09",0.257],["08-10",0.184],["08-13",0.095],["08-15",-0.024],["08-17",-0.097],["08-21",-0.087],["08-27",-0.022],["08-31",-0.069],["09-05",-0.075],["09-11",-0.018],["09-17",-0.075],["09-21",-0.069],["09-28",-0.039]];
+const DRIFT_CAS  = [["06-05",-0.103],["06-11",0.038],["06-15",0.044],["06-21",0.023],["06-27",0.001],["07-03",-0.199],["07-11",-0.052],["07-17",0.004],["07-21",0.046],["07-27",0.103],["08-02",-0.075],["08-07",0.046],["08-09",0.098],["08-11",0.07],["08-13",0.053],["08-15",0.006],["08-18",0.004],["08-22",0.058],["08-26",0.164],["08-30",0.093],["09-05",0.086],["09-11",0.019],["09-17",0.088],["09-21",0.057],["09-29",-0.076]];
+
+const SANDY = [["10-27 12",1,458.9,398.5,534.1],["10-27 16",1,389.7,314.4,466.8],["10-27 20",1,186.0,148.4,235.3],["10-28 00",1,73.0,43.3,107.0],["10-28 04",1,8.4,2.1,17.9],["10-28 08",1,82.9,57.0,115.0],["10-28 12",1,321.6,268.7,397.8],["10-28 16",1,185.6,88.5,265.4],["10-28 20",1,29.9,6.9,59.0],["10-29 00",1,6.4,0.0,18.9],["10-29 04",0],["10-29 08",0],["10-29 12",0],["10-29 16",0],["10-29 20",0],["10-30 00",0],["10-30 04",0],["10-30 08",0],["10-30 12",0],["10-30 14",1,21.8,1.4,57.1],["10-30 17",1,109.2,12.9,262.4],["10-30 19",1,185.8,25.5,358.5],["10-30 22",1,79.5,11.1,145.4],["10-31 02",1,3.7,0.7,8.5],["10-31 08",1,384.5,338.2,468.6],["10-31 12",1,165.4,140.2,217.8],["10-31 17",1,390.5,347.2,459.6],["10-31 22",1,109.9,86.0,141.4],["11-01 04",1,4.9,0.9,10.5],["11-01 08",1,383.9,302.8,443.0]];
+const NORMAL = [["10-08 00",1,52.6,28.4,87.7],["10-08 04",1,5.7,1.0,16.7],["10-08 08",1,111.9,65.3,271.2],["10-08 12",1,304.7,224.9,419.7],["10-08 16",1,215.3,117.7,351.5],["10-08 20",1,121.3,64.5,208.0],["10-09 00",1,17.8,8.1,32.4],["10-09 04",1,3.3,0.5,10.3],["10-09 08",1,379.0,277.3,485.0],["10-09 12",1,181.8,145.1,244.7],["10-09 17",1,480.2,409.8,583.6],["10-09 21",1,171.2,135.7,227.8],["10-10 00",1,27.5,18.0,44.7],["10-10 04",1,4.8,1.0,10.2],["10-10 08",1,466.6,418.0,543.3],["10-10 12",1,211.3,181.1,258.9],["10-10 17",1,556.8,485.6,626.7],["10-10 21",1,193.9,157.5,234.6]];
+
+const STATE = {
+  heroMode: 'both',
+  leakOn: false,
+  ensTab: 0,
+  detectiveOn: false,
+  stormMode: 'sandy',
+  bossD: 449,
+  showScript: false,
+  showJargon: false
+};
+
+function cv(k, fb) { return getComputedStyle(document.documentElement).getPropertyValue(k).trim() || fb; }
+function P() {
+  return {
+    bg: cv('--background', '#0b0f19'),
+    card: cv('--card', '#111827'),
+    content: cv('--content', '#182032'),
+    fg: cv('--foreground', '#f3f4f6'),
+    muted: cv('--muted-foreground', '#9ca3af'),
+    border: cv('--border', '#374151'),
+    cBorder: cv('--card-border', '#263042'),
+    primary: cv('--primary', '#3b82f6'),
+    success: cv('--success', '#10b981'),
+    warning: cv('--warning', '#f59e0b'),
+    error: cv('--error', '#ef4444'),
+    c1: cv('--chart-1', '#3b82f6'),
+    c2: cv('--chart-2', '#10b981'),
+    c3: cv('--chart-3', '#f59e0b'),
+    c4: cv('--chart-4', '#ef4444'),
+    c5: cv('--chart-5', '#8b5cf6'),
+    c6: cv('--chart-6', '#06b6d4')
+  };
+}
+function se(tag, attrs = {}, txt = null) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (txt !== null) el.textContent = txt;
+  return el;
+}
+function mkSvg(box, w, h) {
+  box.innerHTML = '';
+  const svg = se('svg', { viewBox: `0 0 ${w} ${h}`, class: 'w-full h-auto block', style: `min-width:${Math.min(w, 300)}px` });
+  box.appendChild(svg);
+  return svg;
+}
+function setupCanvas(canvas, cssH) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.parentElement.clientWidth || 640;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h: cssH };
+}
+
+// ==================== 60FPS CANVAS 1: HERO TITANIUM WAVE STAGE ====================
+let heroAnimT = 0;
+function drawHeroCanvas() {
+  const canvas = document.getElementById('canvas-hero');
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas, 360);
+  const C = P();
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle Cupertino studio radial glow
+  const g1 = ctx.createRadialGradient(w * 0.34, h * 0.42, 10, w * 0.34, h * 0.42, w * 0.45);
+  g1.addColorStop(0, C.c1 + '24');
+  g1.addColorStop(1, 'transparent');
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, w, h);
+
+  const g2 = ctx.createRadialGradient(w * 0.72, h * 0.36, 10, w * 0.72, h * 0.36, w * 0.42);
+  g2.addColorStop(0, C.c5 + '22');
+  g2.addColorStop(1, 'transparent');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, w, h);
+
+  // Delicate horizontal hairline grid
+  ctx.strokeStyle = C.cBorder;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) {
+    const y = 62 + (i * (h - 132)) / 4;
+    ctx.beginPath(); ctx.moveTo(28, y); ctx.lineTo(w - 28, y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Catmull-like smooth wave drawer with multi-layer depth ribbons
+  function drawRibbon(arr, strokeCol, fillAlpha, phaseOffset) {
+    const padX = 36, baseY = h - 78, topH = h - 148, maxV = 420;
+    const pts = arr.map((v, i) => {
+      const breathe = Math.sin(heroAnimT * 1.4 + i * 0.38 + phaseOffset) * 3.5;
+      return [padX + (i / 23) * (w - padX * 2), baseY - (v / maxV) * topH + breathe];
+    });
+
+    // 3 echo depth layers behind
+    for (let layer = 2; layer >= 0; layer--) {
+      const dy = layer * 10;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => {
+        const yy = Math.min(baseY, y + dy);
+        if (i === 0) ctx.moveTo(x, yy);
+        else {
+          const [px, py] = pts[i - 1];
+          const pyy = Math.min(baseY, py + dy);
+          const cx = (px + x) / 2;
+          ctx.quadraticCurveTo(px, pyy, cx, (pyy + yy) / 2);
+        }
+      });
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last[0], Math.min(baseY, last[1] + dy));
+
+      if (layer === 0) {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Fill gradient beneath main ribbon
+        ctx.lineTo(last[0], baseY);
+        ctx.lineTo(pts[0][0], baseY);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, 60, 0, baseY);
+        grad.addColorStop(0, strokeCol);
+        grad.addColorStop(1, 'transparent');
+        ctx.globalAlpha = fillAlpha;
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.strokeStyle = strokeCol;
+        ctx.globalAlpha = 0.2 / layer;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    return pts;
+  }
+
+  let ptsWd = null, ptsWk = null;
+  if (STATE.heroMode !== 'wd') ptsWk = drawRibbon(WK, C.c3, 0.22, 1.8);
+  if (STATE.heroMode !== 'wk') ptsWd = drawRibbon(WD, C.c1, 0.26, 0);
+
+  // Luminous peak orbs
+  ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, sans-serif';
+  ctx.textAlign = 'center';
+  if (ptsWd) {
+    [[8, '08:00 · 338'], [17, '17:00 · 377']].forEach(([idx, lbl]) => {
+      const [x, y] = ptsWd[idx];
+      ctx.beginPath(); ctx.arc(x, y, 10 + Math.sin(heroAnimT * 2.5) * 2, 0, Math.PI * 2);
+      ctx.fillStyle = C.c1; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = C.c1; ctx.fill();
+      ctx.fillStyle = C.fg; ctx.fillText(lbl, x, y - 16);
+    });
+  }
+  if (ptsWk) {
+    const [x, y] = ptsWk[13];
+    ctx.beginPath(); ctx.arc(x, y, 9 + Math.cos(heroAnimT * 2.2) * 2, 0, Math.PI * 2);
+    ctx.fillStyle = C.c3; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = C.c3; ctx.fill();
+    ctx.fillStyle = C.fg; ctx.fillText('13:00 · 273', x, y - 16);
+  }
+}
+
+// ==================== 60FPS CANVAS 2: OPTICAL DATA PRISM ====================
+const PRISM_PARTS = Array.from({ length: 42 }, (_, i) => ({
+  x: (i / 42),
+  jitter: (Math.sin(i * 12.7) * 0.5),
+  speed: 0.0022 + (i % 5) * 0.00035,
+  bad: i % 3 === 0
+}));
+
+function drawPrismCanvas() {
+  const canvas = document.getElementById('canvas-prism');
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas, 220);
+  const C = P();
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w * 0.48, cy = h * 0.5;
+  // Center optical glass ring
+  const rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 78);
+  rg.addColorStop(0, C.c1 + '28');
+  rg.addColorStop(1, 'transparent');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Particles
+  PRISM_PARTS.forEach(p => {
+    p.x = (p.x + p.speed) % 1;
+    const px = p.x * w;
+    if (px < cx) {
+      // Chaotic left side
+      const progress = px / cx;
+      const py = cy + p.jitter * 115 * (1 - progress * 0.55) + Math.sin(heroAnimT * 3 + p.jitter * 20) * 8;
+      ctx.fillStyle = p.bad ? C.error : C.warning;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(px, py, p.bad ? 4.2 : 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Pure rhythmic signal on right
+      const progress = (px - cx) / (w - cx);
+      const waveY = cy + Math.sin(progress * Math.PI * 3.5 - heroAnimT * 2.4) * 34;
+      ctx.fillStyle = progress > 0.5 ? C.c2 : C.c1;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(px, waveY, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  // Sculpted Titanium Prism Frame
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = C.fg;
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -68); ctx.lineTo(44, 0); ctx.lineTo(0, 68); ctx.lineTo(-44, 0); ctx.closePath();
+  ctx.fillStyle = C.c1; ctx.globalAlpha = 0.14; ctx.fill();
+  ctx.globalAlpha = 0.65; ctx.strokeStyle = C.c1; ctx.stroke();
+  ctx.restore();
+
+  ctx.font = '600 12px sans-serif';
+  ctx.fillStyle = C.muted;
+  ctx.textAlign = 'left'; ctx.fillText('原始含噪数据 (7类暗雷)', 14, 24);
+  ctx.textAlign = 'right'; ctx.fillText('纯净城市信号 (0泄露)', w - 14, 24);
+}
+
+// ==================== 60FPS CANVAS 3: 7-CORE APPLE SILICON ====================
+function drawCoreCanvas() {
+  const canvas = document.getElementById('canvas-core');
+  if (!canvas || canvas.classList.contains('hidden')) return;
+  const { ctx, w, h } = setupCanvas(canvas, 310);
+  const C = P();
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h / 2 - 4;
+  const R = Math.min(w, h) * 0.31;
+  const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, R * 1.65);
+  glow.addColorStop(0, C.c5 + '28');
+  glow.addColorStop(0.55, C.c1 + '15');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  const cores = [
+    { lbl: 'Huber直', c: C.c1 }, { lbl: '分解Hub', c: C.c2 },
+    { lbl: 'ET直', c: C.c1 }, { lbl: '分解ET', c: C.c2 },
+    { lbl: 'L2直', c: C.c6 }, { lbl: 'HGBR', c: C.c5 },
+    { lbl: 'BagET', c: C.c3 }
+  ];
+
+  // Outer precision titanium rings
+  ctx.strokeStyle = C.cBorder;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([4, 5]);
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.28, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  cores.forEach((cr, i) => {
+    const ang = (i / 7) * Math.PI * 2 - Math.PI / 2 + heroAnimT * 0.12;
+    const x = cx + Math.cos(ang) * R;
+    const y = cy + Math.sin(ang) * R;
+    const pulse = (Math.sin(heroAnimT * 2.5 + i) + 1) / 2;
+
+    // Trace line to heart
+    ctx.strokeStyle = cr.c;
+    ctx.globalAlpha = 0.35 + pulse * 0.4;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+
+    // Node crystal
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = cr.c;
+    ctx.beginPath(); ctx.arc(x, y, 22 + pulse * 3, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.card;
+    ctx.strokeStyle = cr.c;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.font = '600 12px sans-serif';
+    ctx.fillStyle = C.fg;
+    ctx.textAlign = 'center';
+    const lx = cx + Math.cos(ang) * (R + 34);
+    const ly = cy + Math.sin(ang) * (R + 30) + 4;
+    ctx.fillText(cr.lbl, lx, ly);
+  });
+
+  // Central sapphire core
+  ctx.fillStyle = C.card;
+  ctx.strokeStyle = C.primary;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = C.fg;
+  ctx.font = '700 13px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('7 核协同', cx, cy + 5);
+}
+
+// ==================== 60FPS CANVAS 4: ATMOSPHERIC STORM BANNER ====================
+const DROPS = Array.from({ length: 56 }, (_, i) => ({
+  x: (i * 37) % 100 / 100,
+  y: (i * 53) % 100 / 100,
+  len: 10 + (i % 4) * 5,
+  spd: 0.012 + (i % 3) * 0.004
+}));
+function drawStormBanner() {
+  const canvas = document.getElementById('canvas-storm-banner');
+  if (!canvas) return;
+  const { ctx, w, h } = setupCanvas(canvas, 150);
+  const C = P();
+  ctx.clearRect(0, 0, w, h);
+
+  const isSandy = STATE.stormMode === 'sandy';
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, isSandy ? C.c5 + '24' : C.c1 + '1a');
+  g.addColorStop(0.6, isSandy ? C.error + '1c' : C.c2 + '16');
+  g.addColorStop(1, 'transparent');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  if (isSandy) {
+    ctx.strokeStyle = C.c6;
+    ctx.lineWidth = 1.2;
+    DROPS.forEach(d => {
+      d.y = (d.y + d.spd) % 1;
+      d.x = (d.x - d.spd * 0.25 + 1) % 1;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(d.x * w, d.y * h);
+      ctx.lineTo(d.x * w - 5, d.y * h + d.len);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+  } else {
+    // Calm sunbeams
+    const sg = ctx.createRadialGradient(w * 0.8, 10, 10, w * 0.8, 10, 190);
+    sg.addColorStop(0, C.c3 + '38');
+    sg.addColorStop(1, 'transparent');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+function animLoop() {
+  heroAnimT += 0.018;
+  drawHeroCanvas();
+  drawPrismCanvas();
+  drawCoreCanvas();
+  drawStormBanner();
+  requestAnimationFrame(animLoop);
+}
+
+// ==================== INTERACTIVE COMPONENTS ====================
+function renderLeakTile() {
+  const sw = document.getElementById('ios-leak-toggle');
+  sw.setAttribute('aria-checked', String(STATE.leakOn));
+  const exV = document.getElementById('ap-exam-val');
+  const exB = document.getElementById('ap-exam-bar');
+  const rlV = document.getElementById('ap-real-val');
+  const rlB = document.getElementById('ap-real-bar');
+  const bdg = document.getElementById('ap-leak-badge');
+  if (!STATE.leakOn) {
+    exV.textContent = '误差 0.35（扎实）';
+    exB.style.width = '14%'; exB.style.background = 'var(--chart-1)';
+    rlV.textContent = '误差 0.33（稳健）'; rlV.style.color = 'var(--success)';
+    rlB.style.width = '13%'; rlB.style.background = 'var(--success)';
+    bdg.textContent = '✅ 已剔除作弊列：考试实在，未来 3 个月照样精准。';
+    bdg.style.color = 'var(--muted-foreground)';
+  } else {
+    exV.textContent = '误差 0.21（虚假学霸）';
+    exB.style.width = '8%'; exB.style.background = 'var(--warning)';
+    rlV.textContent = '💥 误差 2.93（崩溃 14 倍!）'; rlV.style.color = 'var(--error)';
+    rlB.style.width = '100%'; rlB.style.background = 'var(--error)';
+    bdg.textContent = '🚨 翻车警示：模型全在抄事后答案，上岗遇到空白列直接瘫痪！';
+    bdg.style.color = 'var(--error)';
+  }
+}
+
+const ENS_STORIES = [
+  {
+    title: '① 别把“钟表”当“直尺”：误差直接腰斩',
+    body: '人一眼就知道 23 点离 0 点只隔 1 小时，但若把 0–23 直接当普通数字算，电脑会以为它俩相距最远！我们改给每个小时发独立“身份牌”并在对数空间对齐目标<span class="jargon hidden">（One-Hot + log1p）</span>，单凭这一步就把误差从 1.31 砍到 0.60。'
+  },
+  {
+    title: '② 绝不“偷看明天”：只信遮住未来 3 个月的盲考',
+    body: '如果随机抽题考，模型会拿同一天早上 8 点和 10 点去猜 9 点，考出虚高假分数。我们坚持用<strong>三折 3 个月前滚盲考</strong>，并且逐层拿掉“缺测信息”和“前瞻天气”做体检，证明实力经得起真实考验。'
+  },
+  {
+    title: '③ 七位专家联手：先抓全年大势，再抠每小时细节',
+    body: '单一模型容易偏科。最终架构先用“趋势骨架”接住跨年增长与季节起伏，再让 <strong>7 位不同流派的树模型专家</strong>（含“会员与游客分开预测再合并”分支）联合投票，3 折盲考压至 <strong>0.3336</strong>，9 月实测达 <strong>0.2532</strong>！'
+  }
+];
+function renderEnsemble() {
+  const st = ENS_STORIES[STATE.ensTab];
+  document.getElementById('ens-story-box').innerHTML = `
+    <div class="text-sm sm:text-base font-bold">${st.title}</div>
+    <p class="text-xs sm:text-sm text-[var(--muted-foreground)] m-0">${st.body}</p>
+  `;
+  const rows = [
+    ['第 1 代 · 笨直线', 1.31, 'var(--chart-4)'],
+    ['第 2 代 · 认钟表的直线', 0.60, 'var(--chart-3)'],
+    ['第 3 代 · 随机森林投票', 0.40, 'var(--chart-5)'],
+    ['第 4 代 · 七核专家团 (9月)', 0.25, 'var(--success)']
+  ];
+  document.getElementById('ens-bars').innerHTML = rows.map(([n, v, col], i) => `
+    <div class="flex items-center gap-3 text-xs">
+      <span class="w-36 shrink-0 ${i === 3 ? 'font-bold text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${n}</span>
+      <div class="flex-1 h-2.5 rounded-full bg-[var(--content)] overflow-hidden">
+        <div class="h-full rounded-full" style="width:${(v / 1.38) * 100}%; background:${col}"></div>
+      </div>
+      <span class="num w-10 text-right ${i === 3 ? 'font-bold' : ''}" style="color:${i === 3 ? 'var(--success)' : 'var(--foreground)'}">${v.toFixed(2)}</span>
+    </div>
+  `).join('');
+  applyJargonVis();
+}
+
+function renderDriftSvg() {
+  const C = P();
+  const svg = mkSvg(document.getElementById('chart-ap-drift'), 820, 235);
+  const pad = { l: 64, r: 20, t: 26, b: 32 }, pw = 736, ph = 177;
+  const dayIdx = mmdd => { const [m, d] = mmdd.split('-').map(Number); return ({ 6: 0, 7: 30, 8: 61, 9: 92 })[m] + (d - 1); };
+  const xD = mmdd => pad.l + (dayIdx(mmdd) / 121) * pw;
+  const yOf = v => pad.t + ph * (1 - (v + 0.24) / 0.56);
+
+  const y0 = yOf(0);
+  svg.appendChild(se('line', { x1: pad.l, x2: 800, y1: y0, y2: y0, stroke: C.muted, 'stroke-dasharray': '4,3', opacity: 0.6 }));
+  svg.appendChild(se('text', { x: pad.l - 8, y: y0 + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '符合预期'));
+  svg.appendChild(se('text', { x: pad.l - 8, y: yOf(0.24) + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '高于预期'));
+  svg.appendChild(se('text', { x: pad.l - 8, y: yOf(-0.18) + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, '低于预期'));
+
+  if (STATE.detectiveOn) {
+    const xcp = xD('08-11');
+    svg.appendChild(se('rect', { x: xcp, y: pad.t, width: 800 - xcp, height: ph, fill: C.error, opacity: 0.1 }));
+    svg.appendChild(se('line', { x1: xcp, x2: xcp, y1: pad.t, y2: pad.t + ph, stroke: C.error, 'stroke-width': 2.2, 'stroke-dasharray': '5,3' }));
+    svg.appendChild(se('text', { x: xcp + 8, y: pad.t + 18, fill: C.error, 'font-size': 12, 'font-weight': '700' }, '⚡ 8月11日突变切点 · 高峰会员直落 -18%'));
+  }
+
+  ['06-05', '07-01', '08-01', '08-11', '09-01', '09-28'].forEach(dt => {
+    const isHit = dt === '08-11' && STATE.detectiveOn;
+    svg.appendChild(se('text', { x: xD(dt), y: 224, 'text-anchor': 'middle', fill: isHit ? C.error : C.muted, 'font-size': 12, 'font-weight': isHit ? '700' : '400' }, dt === '08-11' ? '8月11日' : dt.replace('-', '月') + '日'));
+  });
+
+  const draw = (rows, col, dash, w) => {
+    const d = rows.map((r, i) => `${i ? 'L' : 'M'}${xD(r[0]).toFixed(1)},${yOf(r[1]).toFixed(1)}`).join(' ');
+    svg.appendChild(se('path', { d, fill: 'none', stroke: col, 'stroke-width': w, 'stroke-dasharray': dash }));
+  };
+  draw(DRIFT_CAS, C.c2, '5,4', 2.2);
+  draw(DRIFT_PEAK, C.c4, '', 3.0);
+
+  svg.appendChild(se('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c4 }));
+  svg.appendChild(se('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '工作日早晚高峰 · 办卡会员'));
+  svg.appendChild(se('rect', { x: pad.l + 205, y: 4, width: 10, height: 10, rx: 2, fill: C.c2 }));
+  svg.appendChild(se('text', { x: pad.l + 219, y: 13, fill: C.fg, 'font-size': 12 }, '临时游客对照组（全程平稳）'));
+
+  document.getElementById('ap-detective-btn').textContent = STATE.detectiveOn ? '✓ 已揭晓 2012-08-11（再点重置）' : '🔍 启动侦探透视';
+}
+
+function renderStormSvg() {
+  const C = P();
+  const isSandy = STATE.stormMode === 'sandy';
+  const rows = isSandy ? SANDY : NORMAL;
+  const maxY = isSandy ? 560 : 650;
+  document.getElementById('ap-storm-note-title').textContent = isSandy ? '🌀 飓风来袭：安全带主动拉宽近一倍' : '☀️ 晴朗秋日：安全带紧凑有把握';
+  document.getElementById('ap-storm-note-body').innerHTML = isSandy
+    ? '红色空白带是 10 月 29–30 日长达 36 小时的停运断档；风暴期间安全范围相对宽度从平时的 <strong class="num text-[var(--foreground)]">0.85</strong> 主动扩至 <strong class="num text-[var(--foreground)]">1.45</strong>，明确告知调度员“此时风险极大”。'
+    : '风和日丽时，蓝色 90% 安全范围紧紧贴住预测曲线，说明模型对规律的早晚高峰非常有把握，只需很小缓冲。';
+
+  const svg = mkSvg(document.getElementById('chart-ap-storm'), 820, 235);
+  const pad = { l: 48, r: 16, t: 24, b: 32 }, pw = 756, ph = 179;
+  const xOf = i => pad.l + (i / (rows.length - 1)) * pw;
+  const yOf = v => pad.t + ph * (1 - v / maxY);
+
+  [0, Math.round(maxY / 3), Math.round((maxY * 2) / 3), maxY].forEach(yv => {
+    const y = yOf(yv);
+    svg.appendChild(se('line', { x1: pad.l, x2: 804, y1: y, y2: y, stroke: C.cBorder, 'stroke-dasharray': yv ? '3,3' : '' }));
+    svg.appendChild(se('text', { x: pad.l - 6, y: y + 4, 'text-anchor': 'end', fill: C.muted, 'font-size': 12 }, yv));
+  });
+
+  const sw = pw / (rows.length - 1);
+  let gS = null;
+  rows.forEach((r, i) => {
+    if (r[1] === 0 && gS === null) gS = i;
+    if ((r[1] === 1 || i === rows.length - 1) && gS !== null) {
+      const gE = r[1] === 0 ? i : i - 1;
+      const gx = xOf(gS) - sw / 2, gw = xOf(gE) - xOf(gS) + sw;
+      svg.appendChild(se('rect', { x: gx, y: pad.t, width: gw, height: ph, fill: C.error, opacity: 0.14 }));
+      svg.appendChild(se('text', { x: gx + gw / 2, y: pad.t + ph / 2, 'text-anchor': 'middle', fill: C.error, 'font-size': 12, 'font-weight': '700' }, '🌀 连续 36 小时停运空白'));
+      gS = null;
+    }
+  });
+
+  const segs = []; let cur = [];
+  rows.forEach((r, i) => { if (r[1] === 1) cur.push([i, r]); else if (cur.length) { segs.push(cur); cur = []; } });
+  if (cur.length) segs.push(cur);
+
+  segs.forEach(seg => {
+    const up = seg.map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[4]).toFixed(1)}`);
+    const lo = seg.slice().reverse().map(([i, r]) => `${xOf(i).toFixed(1)},${yOf(r[3]).toFixed(1)}`);
+    svg.appendChild(se('polygon', { points: up.concat(lo).join(' '), fill: C.c1, opacity: 0.25 }));
+    svg.appendChild(se('path', { d: seg.map(([i, r], k) => `${k ? 'L' : 'M'}${xOf(i).toFixed(1)},${yOf(r[2]).toFixed(1)}`).join(' '), fill: 'none', stroke: C.c1, 'stroke-width': 2.6 }));
+  });
+
+  rows.forEach((r, i) => {
+    if (i % 5 === 0 || i === rows.length - 1) svg.appendChild(se('text', { x: xOf(i), y: 224, 'text-anchor': 'middle', fill: C.muted, 'font-size': 12 }, r[0]));
+  });
+  svg.appendChild(se('rect', { x: pad.l + 4, y: 4, width: 10, height: 10, rx: 2, fill: C.c1 }));
+  svg.appendChild(se('text', { x: pad.l + 18, y: 13, fill: C.fg, 'font-size': 12 }, '最可能需求'));
+  svg.appendChild(se('rect', { x: pad.l + 102, y: 4, width: 10, height: 10, rx: 2, fill: C.c1, opacity: 0.28 }));
+  svg.appendChild(se('text', { x: pad.l + 116, y: 13, fill: C.fg, 'font-size': 12 }, '90% 安全范围（越宽代表系统越谨慎）'));
+}
+
+// Boss simulator
+function normInv(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  if (p < 0.02425) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if (p > 0.97575) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  const q = p - 0.5, r = q * q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+const DAYS100 = Array.from({ length: 100 }, (_, i) => Math.max(0, Math.exp(Math.log(381) + normInv((i + 0.5) / 100) * 0.24) - 1));
+
+function renderBoss() {
+  const d = STATE.bossD;
+  document.getElementById('ap-boss-d').textContent = `${d} 辆`;
+  document.getElementById('ap-boss-slider').value = String(d);
+  let ok = 0, over = 0, under = 0;
+  const cells = [];
+  DAYS100.forEach(y => {
+    const good = d >= y;
+    if (good) { ok++; over += (d - y); } else { under += (y - d) * 3; }
+    cells.push(`<div class="sim-dot" title="当天实际需求 ${Math.round(y)} 辆" style="background:${good ? 'var(--chart-1)' : 'var(--error)'}; opacity:${good ? 0.85 : 0.92}"></div>`);
+  });
+  document.getElementById('ap-boss-grid').innerHTML = cells.join('');
+  over /= 100; under /= 100;
+  const tot = over + under;
+  document.getElementById('ap-boss-rate').textContent = `${ok} 天够用 · ${100 - ok} 天缺车`;
+  document.getElementById('ap-boss-cost').textContent = `${tot.toFixed(1)} 元`;
+  document.getElementById('ap-boss-over').textContent = `${over.toFixed(1)} 元`;
+  document.getElementById('ap-boss-under').textContent = `${under.toFixed(1)} 元`;
+  const msg = document.getElementById('ap-boss-msg');
+  if (Math.abs(d - 449) <= 10) {
+    msg.style.color = 'var(--success)';
+    msg.textContent = '🎉 黄金平衡点！既不浪费太多空车，又躲开了高额 3 倍缺车惩罚。';
+  } else if (d < 439) {
+    msg.style.color = 'var(--error)';
+    msg.textContent = `⚠️ 派得太保守，${100 - ok} 天缺车把总账单拉高了，试着往右多备一点！`;
+  } else {
+    msg.style.color = 'var(--warning)';
+    msg.textContent = '💸 备得略多了一点，空车闲置费开始抬头，往左微调更省钱。';
+  }
+}
+
+function applyJargonVis() {
+  document.querySelectorAll('.jargon').forEach(el => el.classList.toggle('hidden', !STATE.showJargon));
+}
+
+// ==================== EVENTS & SCROLL REVEAL ====================
+document.getElementById('hero-mode').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  STATE.heroMode = b.dataset.val;
+  document.querySelectorAll('#hero-mode button').forEach(x => x.dataset.active = String(x === b));
+});
+
+document.getElementById('ios-leak-toggle').addEventListener('click', () => {
+  STATE.leakOn = !STATE.leakOn;
+  renderLeakTile();
+});
+
+document.getElementById('core-view-sw').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const isImg = b.dataset.val === 'img';
+  document.querySelectorAll('#core-view-sw button').forEach(x => x.dataset.active = String(x === b));
+  document.getElementById('img-core-render').classList.toggle('hidden', !isImg);
+  document.getElementById('canvas-core').classList.toggle('hidden', isImg);
+});
+
+document.getElementById('ens-tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  STATE.ensTab = Number(b.dataset.val);
+  document.querySelectorAll('#ens-tabs button').forEach(x => x.dataset.active = String(x === b));
+  renderEnsemble();
+});
+
+document.getElementById('ap-detective-btn').addEventListener('click', () => {
+  STATE.detectiveOn = !STATE.detectiveOn;
+  renderDriftSvg();
+});
+
+document.getElementById('ap-storm-sw').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  STATE.stormMode = b.dataset.val;
+  document.querySelectorAll('#ap-storm-sw button').forEach(x => x.dataset.active = String(x === b));
+  renderStormSvg();
+});
+
+document.getElementById('ap-boss-slider').addEventListener('input', e => {
+  STATE.bossD = Number(e.target.value);
+  renderBoss();
+});
+document.querySelectorAll('.ap-preset').forEach(b => b.addEventListener('click', () => {
+  STATE.bossD = Number(b.dataset.d);
+  renderBoss();
+}));
+
+document.getElementById('btn-script').addEventListener('click', e => {
+  STATE.showScript = !STATE.showScript;
+  e.target.dataset.active = String(STATE.showScript);
+  document.querySelectorAll('.script-cue').forEach(el => el.classList.toggle('hidden', !STATE.showScript));
+});
+document.getElementById('btn-jargon').addEventListener('click', e => {
+  STATE.showJargon = !STATE.showJargon;
+  e.target.dataset.active = String(STATE.showJargon);
+  applyJargonVis();
+});
+
+// IntersectionObserver scroll reveal
+const revIO = new IntersectionObserver(entries => {
+  entries.forEach(en => { if (en.isIntersecting) en.target.classList.add('in'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => revIO.observe(el));
+
+function renderStatic() {
+  renderLeakTile();
+  renderEnsemble();
+  renderDriftSvg();
+  renderStormSvg();
+  renderBoss();
+}
+window.addEventListener('themechange', renderStatic);
+renderStatic();
+animLoop();
+</script>
+<div style="max-width:72rem;margin:0 auto 2.5rem;padding:0 1.5rem;font-size:12px;color:var(--muted-foreground);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;"><span>存档版本切换：</span><a href="./index.html" style="color:var(--link);text-decoration:none;">苹果官网风宣传页</a> · <a href="./story-deck.html" style="color:var(--link);text-decoration:none;">7 幕大白话演示版</a> · <a href="./monograph.html" style="color:var(--link);text-decoration:none;">杂志叙事长文版</a> · <a href="./dashboard.html" style="color:var(--link);text-decoration:none;">Q1–Q5 全指标仪表盘</a></div>
+</body>
+</html>
